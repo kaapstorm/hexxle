@@ -130,3 +130,45 @@ def layout_min_tiles_places_the_summer_words():
     tiles = layout_min_tiles(SUMMER, random.Random(1), 3)
     assert_traceable(tiles, SUMMER)
     assert len(tiles) <= 35
+
+
+def is_connected(tiles):
+    start = next(iter(tiles))
+    seen = {start}
+    todo = [start]
+    while todo:
+        column, row = todo.pop()
+        for dc, dr in [(-2, 0), (2, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)]:
+            pos = (column + dc, row + dr)
+            if pos in tiles and pos not in seen:
+                seen.add(pos)
+                todo.append(pos)
+    return len(seen) == len(tiles)
+
+
+@test
+def layout_hexagon_handles_long_words_quickly():
+    words = ['CONSTELLATION', 'STARS']
+    start = time.monotonic()
+    tiles = layout_hexagon(words, 4, random.Random(1), 5)
+    assert time.monotonic() - start < 6
+    assert tiles is not None
+    assert_traceable(tiles, words)
+
+
+@test
+def layout_min_tiles_handles_long_words_quickly():
+    start = time.monotonic()
+    tiles = layout_min_tiles(['CONSTELLATION'], random.Random(1), 1)
+    assert time.monotonic() - start < 3
+    assert len(tiles) == 13
+    assert_traceable(tiles, ['CONSTELLATION'])
+
+
+@test
+@params([(seed,) for seed in range(12)])
+def layout_min_tiles_keeps_the_board_in_one_piece(seed):
+    words = ['QUIZ', 'JAZZ', 'FOXY', 'WALTZ', 'NYMPH']
+    tiles = layout_min_tiles(words, random.Random(seed), 0.5)
+    assert is_connected(tiles)
+    parse_puzzle(render_puzzle(tiles, set(), words))

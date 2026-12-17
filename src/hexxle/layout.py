@@ -8,7 +8,8 @@ proven to be the smallest.
 import random
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterator
+from itertools import islice
 
 from hexxle.core.board import NEIGHBOUR_OFFSETS, is_letter
 from hexxle.core.paths import MIN_WORD_LENGTH
@@ -63,47 +64,83 @@ class _OutOfTime(Exception):
     pass
 
 
-def _paths(
+# The most paths ``_cheapest_paths`` offers for each number of new tiles.
+# Long words have millions of paths, so the searches only ever see a
+# random sample of them.
+CANDIDATES = 50
+
+
+def _cheapest_paths(
     word: str,
     tiles: dict[Pos, str],
-    starts: Iterable[Pos],
+    starts: list[Pos],
     usable: Callable[[Pos], bool],
     max_new: int,
+    rng: random.Random,
     deadline: float,
-) -> list[tuple[int, list[Pos]]]:
-    """Every ``(new tiles, path)`` spelling ``word`` from ``starts``.
+) -> Iterator[tuple[int, list[Pos]]]:
+    """``(new tiles, path)`` pairs spelling ``word``, fewest new first.
 
     A path may cross a placed tile whose letter matches, or an empty
     cell that is ``usable``; it never uses a cell twice, and adds at most
-    ``max_new`` tiles.
+    ``max_new`` tiles. At most ``CANDIDATES`` paths are offered for each
+    number of new tiles, from a random start and in a random order.
     """
-    found = []
+    starts = list(starts)
+    rng.shuffle(starts)
+    for budget in range(max_new + 1):
+        found = _paths_adding(word, tiles, starts, usable, budget, rng,
+                              deadline)
+        for path in islice(found, CANDIDATES):
+            yield budget, path
 
-    def extend(path: list[Pos], new: int) -> None:
+
+def _paths_adding(
+    word: str,
+    tiles: dict[Pos, str],
+    starts: list[Pos],
+    usable: Callable[[Pos], bool],
+    budget: int,
+    rng: random.Random,
+    deadline: float,
+) -> Iterator[list[Pos]]:
+    """Paths spelling ``word`` that add exactly ``budget`` new tiles."""
+    # reusable[i]: the most letters of word[i:] that placed tiles could
+    # supply. The rest need new tiles, which prunes hopeless paths early.
+    on_board = Counter(tiles.values())
+    reusable = [sum((Counter(word[i:]) & on_board).values())
+                for i in range(len(word) + 1)]
+
+    def extend(path: list[Pos], new: int) -> Iterator[list[Pos]]:
         if time.monotonic() > deadline:
             raise _OutOfTime
-        if len(path) == len(word):
-            found.append((new, list(path)))
+        done = len(path)
+        if new + len(word) - done - reusable[done] > budget:
             return
-        for pos in neighbours(path[-1]):
+        if done == len(word):
+            if new == budget:
+                yield list(path)
+            return
+        steps = neighbours(path[-1])
+        rng.shuffle(steps)
+        for pos in steps:
             if pos not in path:
-                try_cell(path, pos, new)
+                yield from try_cell(path, pos, new)
 
-    def try_cell(path: list[Pos], pos: Pos, new: int) -> None:
+    def try_cell(path: list[Pos], pos: Pos, new: int) -> Iterator[list[Pos]]:
         letter = tiles.get(pos)
         if letter is None:
-            if new < max_new and usable(pos):
+            if new < budget and usable(pos):
                 path.append(pos)
-                extend(path, new + 1)
+                yield from extend(path, new + 1)
                 path.pop()
         elif letter == word[len(path)]:
             path.append(pos)
-            extend(path, new)
+            yield from extend(path, new)
             path.pop()
 
     for pos in starts:
-        try_cell([], pos, 0)
-    return found
+        yield from try_cell([], pos, 0)
 
 
 def _place(
@@ -141,10 +178,8 @@ def layout_hexagon(
             return tiles
         word = todo[0]
         room = len(cells) - len(tiles)
-        options = _paths(word, tiles, cells, inside.__contains__, room,
-                         deadline)
-        rng.shuffle(options)
-        options.sort(key=lambda option: option[0])
+        options = _cheapest_paths(word, tiles, cells, inside.__contains__,
+                                  room, rng, deadline)
         for _, path in options:
             found = search(_place(tiles, word, path), todo[1:])
             if found is not None:
@@ -191,10 +226,10 @@ def layout_min_tiles(
                     del trial[word]
                 for word in removed:
                     _insert(trial, word, rng, deadline)
-                trial_size = len(_tiles(trial))
+                trial_tiles = _tiles(trial)
                 stale += 1
-                if trial_size <= size:
-                    paths, size = trial, trial_size
+                if len(trial_tiles) <= size and _connected(trial_tiles):
+                    paths, size = trial, len(trial_tiles)
                 if size < len(best):
                     best = _tiles(paths)
                     stale = 0
@@ -223,15 +258,29 @@ def _insert(
     tiles = _tiles(paths)
     if tiles:
         edge = {pos for tile in tiles for pos in neighbours(tile)}
-        starts = list(tiles) + sorted(edge - set(tiles))
+        starts = list(tiles) + list(edge - set(tiles))
     else:
         starts = [(0, 0)]
-    for budget in range(len(word) + 1):
-        options = _paths(word, tiles, starts, lambda pos: True, budget,
-                         deadline)
-        if options:
-            paths[word] = rng.choice(options)[1]
-            return
+    options = []
+    for new, path in _cheapest_paths(word, tiles, starts, lambda pos: True,
+                                     len(word), rng, deadline):
+        if options and new > options[0][0]:
+            break
+        options.append((new, path))
+    paths[word] = rng.choice(options)[1]
+
+
+def _connected(tiles: dict[Pos, str]) -> bool:
+    """Whether every tile can be reached from every other."""
+    start = next(iter(tiles))
+    seen = {start}
+    todo = [start]
+    while todo:
+        for pos in neighbours(todo.pop()):
+            if pos in tiles and pos not in seen:
+                seen.add(pos)
+                todo.append(pos)
+    return len(seen) == len(tiles)
 
 
 def render_puzzle(

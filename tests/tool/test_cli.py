@@ -342,3 +342,4 @@ def fill_reports_a_broken_board():
     assert code == 1
     assert err.startswith('error: ')
     assert 'Traceback' not in err
+
