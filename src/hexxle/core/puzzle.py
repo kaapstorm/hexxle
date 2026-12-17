@@ -17,7 +17,11 @@ class Puzzle:
         self.emoji = emoji or {}
 
 
-def _split_board(text):
+def split_board(text):
+    """``text``'s lines, and the index of the first line after the board.
+
+    The board ends at the first line that starts with ``---``.
+    """
     lines = text.split('\n')
     for index, line in enumerate(lines):
         if line.startswith('---'):
@@ -27,7 +31,7 @@ def _split_board(text):
 
 def parse_board_only(text):
     """Parse just the board, ignoring any word sections."""
-    lines, board_end = _split_board(text)
+    lines, board_end = split_board(text)
     return parse_board(lines[:board_end], first_line=1)
 
 
@@ -53,7 +57,7 @@ def _parse_word_line(line, line_no):
 
 
 def parse_puzzle(text):
-    lines, board_end = _split_board(text)
+    lines, board_end = split_board(text)
     board = parse_board(lines[:board_end], first_line=1)
 
     required = []

@@ -2,11 +2,11 @@
 
 import random
 import time
+from string import ascii_uppercase
 
 from hexxle.core.board import parse_board
 from hexxle.core.paths import find_words
-
-LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+from hexxle.core.puzzle import split_board
 
 
 def fill_text(
@@ -19,11 +19,7 @@ def fill_text(
     time, restarting from random letters while there is time. Nothing
     else in ``text`` changes.
     """
-    lines = text.split('\n')
-    board_end = next(
-        (index for index, line in enumerate(lines)
-         if line.startswith('---')),
-        len(lines))
+    lines, board_end = split_board(text)
     board_lines = lines[:board_end]
     parse_board(board_lines)
     gaps = [(row, column)
@@ -45,13 +41,13 @@ def fill_text(
     deadline = time.monotonic() + seconds
     best, best_score = None, -1
     while best is None or time.monotonic() < deadline:
-        letters = [rng.choice(LETTERS) for _ in gaps]
+        letters = [rng.choice(ascii_uppercase) for _ in gaps]
         current = score(letters)
         improved = True
         while improved and time.monotonic() < deadline:
             improved = False
             for index in range(len(gaps)):
-                for letter in LETTERS:
+                for letter in ascii_uppercase:
                     trial = letters[:index] + [letter] + letters[index + 1:]
                     trial_score = score(trial)
                     if trial_score > current:
