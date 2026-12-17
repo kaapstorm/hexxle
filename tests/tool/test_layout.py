@@ -1,9 +1,14 @@
+import random
+
 from testsweet import catch_exceptions, params, test
 
+from hexxle.core.board import Board
+from hexxle.core.paths import find_paths
 from hexxle.core.puzzle import parse_puzzle
 from hexxle.errors import HexxleError
 from hexxle.layout import (
     hexagon_cells,
+    layout_hexagon,
     lower_bound,
     normalise_words,
     render_puzzle,
@@ -65,3 +70,38 @@ def rendered_puzzle_parses_back():
     puzzle = parse_puzzle(text)
     assert len(puzzle.board.positions()) == 4
     assert puzzle.required == ['STOP']
+
+
+def assert_traceable(tiles, words):
+    board = Board(dict(tiles))
+    for word in words:
+        assert find_paths(board, word), word
+
+
+@test
+@params([
+    (['DEEP', 'MULTIPLE', 'SUPERPOWER'],),
+    (['LIKE', 'DESERTS', 'MISS', 'RAIN'],),
+    (['SUPER', 'SUPERPOWER'],),
+])
+def layout_hexagon_places_every_word(words):
+    tiles = layout_hexagon(words, 3, random.Random(1), 20)
+    assert tiles is not None
+    assert set(tiles) <= set(hexagon_cells(3))
+    assert_traceable(tiles, words)
+
+
+@test
+def layout_hexagon_refuses_words_that_cannot_fit():
+    with catch_exceptions() as caught:
+        layout_hexagon(SUMMER, 3, random.Random(1), 20)
+    assert len(caught) == 1
+    assert isinstance(caught[0], HexxleError)
+    assert '23' in str(caught[0])
+    assert '19' in str(caught[0])
+
+
+@test
+def layout_hexagon_gives_up_when_nothing_fits():
+    assert layout_hexagon(
+        ['ABCDEFG', 'ACEGBDF'], 2, random.Random(1), 5) is None
