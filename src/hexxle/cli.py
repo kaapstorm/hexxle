@@ -1,4 +1,5 @@
 import argparse
+import random
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,15 @@ from hexxle.core.paths import find_words
 from hexxle.core.puzzle import parse_board_only
 from hexxle.dictionary import load_dictionary
 from hexxle.errors import HexxleError
+from hexxle.fill import fill_text
+from hexxle.layout import (
+    hexagon_cells,
+    layout_hexagon,
+    layout_min_tiles,
+    lower_bound,
+    normalise_words,
+    render_puzzle,
+)
 from hexxle.publish import BatchRunner, PublishError, deploy, publish
 from hexxle.sftp import run_sftp_batch
 from hexxle.site import serve
@@ -53,6 +63,13 @@ def build_parser() -> argparse.ArgumentParser:
     dictionary_option.add_argument(
         '-d', '--dictionary', type=Path, metavar='DICT',
         help='word list (default: from hexxle.toml)')
+    search_options = argparse.ArgumentParser(add_help=False)
+    search_options.add_argument(
+        '--time', type=float, default=30, metavar='SECONDS',
+        help='how long to search (default: 30)')
+    search_options.add_argument(
+        '--seed', type=int, metavar='N',
+        help='seed for the random choices, to repeat a run')
     remote_option = argparse.ArgumentParser(add_help=False)
     remote_option.add_argument(
         '--remote', metavar='HOST:PATH',
@@ -82,6 +99,28 @@ def build_parser() -> argparse.ArgumentParser:
             name, help=text, parents=[dictionary_option])
         sub.add_argument('puzzle', type=Path, metavar='PUZZLE')
         sub.set_defaults(handler=handler)
+
+    layout_parser = commands.add_parser(
+        'layout', help='print a puzzle file with the words laid out',
+        parents=[dictionary_option, search_options])
+    layout_parser.add_argument('words', nargs='+', metavar='WORD')
+    shape = layout_parser.add_mutually_exclusive_group(required=True)
+    shape.add_argument(
+        '--side', type=int, metavar='N',
+        help='a hexagon with sides of N tiles')
+    shape.add_argument(
+        '--min-tiles', action='store_true',
+        help='any shape, on as few tiles as the search finds')
+    layout_parser.add_argument(
+        '--no-fill', action='store_true',
+        help='leave spare tiles as _ instead of filling them')
+    layout_parser.set_defaults(handler=run_layout)
+
+    fill_parser = commands.add_parser(
+        'fill', help='print a puzzle file with its _ tiles filled',
+        parents=[dictionary_option, search_options])
+    fill_parser.add_argument('puzzle', type=Path, metavar='PUZZLE')
+    fill_parser.set_defaults(handler=run_fill)
 
     publish_parser = commands.add_parser(
         'publish', help='upload a puzzle and a regenerated index',
@@ -124,6 +163,39 @@ def run_check(args: argparse.Namespace, context: Context) -> int:
         _print_error(message)
     _print_warnings(warnings)
     return 1 if errors else 0
+
+
+def run_layout(args: argparse.Namespace, context: Context) -> int:
+    words = normalise_words(args.words)
+    rng = random.Random(args.seed)
+    if args.min_tiles:
+        tiles = layout_min_tiles(words, rng, args.time)
+        spare = set()
+    else:
+        tiles = layout_hexagon(words, args.side, rng, args.time)
+        if tiles is None:
+            raise HexxleError(
+                'no layout found in %g seconds (one may still exist)'
+                % args.time)
+        spare = set(hexagon_cells(args.side)) - set(tiles)
+    text = render_puzzle(tiles, spare, words)
+    if spare and not args.no_fill:
+        text = fill_text(text, _dictionary(args, context), rng, args.time)
+    print(text, end='')
+    print('%d tiles used; letter count needs at least %d'
+          % (len(tiles), lower_bound(words)), file=sys.stderr)
+    if args.min_tiles:
+        print('best found in %g seconds, not proven minimal' % args.time,
+              file=sys.stderr)
+    return 0
+
+
+def run_fill(args: argparse.Namespace, context: Context) -> int:
+    text = args.puzzle.read_text(encoding='utf-8')
+    dictionary = _dictionary(args, context)
+    print(fill_text(text, dictionary, random.Random(args.seed), args.time),
+          end='')
+    return 0
 
 
 def run_publish(args: argparse.Namespace, context: Context) -> int:
