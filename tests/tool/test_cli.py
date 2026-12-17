@@ -9,6 +9,7 @@ from testsweet import catch_exceptions, params, test
 
 import hexxle.site
 from hexxle.cli import main
+from hexxle.core.puzzle import parse_puzzle, puzzle_errors
 from tests.core.examples import EXAMPLE
 from tests.fixture_paths import EXAMPLE_PATH, FIXTURES, WORDS_PATH
 from tests.tool.fake_sftp import FakeSftp, RefusingSftp
@@ -250,3 +251,94 @@ def serve_says_to_run_npm_ci_when_node_modules_is_missing():
     assert code == 1
     assert err.startswith('error: ')
     assert 'npm ci' in err
+
+
+SUMMER = ['summer', 'swelter', 'aircon', 'pool', 'braai', 'beer', 'wine',
+          'evening', 'gloaming']
+
+
+def board_of(text):
+    return text.split('\n---')[0]
+
+
+@test
+def layout_prints_a_puzzle_with_every_word():
+    code, out, err = run(['layout', 'like', 'deserts', 'miss', 'rain',
+                          '--side', '3', '--no-fill', '--seed', '1'])
+    assert code == 0
+    assert out.endswith('\n---\nDESERTS\nLIKE\nMISS\nRAIN\n')
+    assert puzzle_errors(parse_puzzle(out)) == []
+    board = board_of(out)
+    letters = sum(char.isalpha() for char in board)
+    assert letters + board.count('_') == 19
+    assert '%d tiles used' % letters in err
+
+
+@test
+def layout_fills_spare_tiles_by_default():
+    code, out, err = run(['layout', 'deep', 'multiple', 'superpower',
+                          '--side', '3', '--seed', '1', '--time', '2',
+                          '-d', WORDS_PATH])
+    assert code == 0
+    assert '_' not in board_of(out)
+    assert puzzle_errors(parse_puzzle(out)) == []
+
+
+@test
+def layout_min_tiles_says_it_is_not_proven():
+    code, out, err = run(['layout', 'fiancee', 'fence', 'face',
+                          '--min-tiles', '--seed', '1', '--time', '1'])
+    assert code == 0
+    assert puzzle_errors(parse_puzzle(out)) == []
+    assert 'not proven minimal' in err
+
+
+@test
+@params([
+    (['layout', 'ice', '--side', '3'],),
+    (['layout', 'abcdefg', 'acegbdf', '--side', '2', '--time', '2'],),
+    (['layout'] + SUMMER + ['--side', '3'],),
+])
+def layout_errors_are_reported(argv):
+    code, out, err = run(argv)
+    assert code == 1
+    assert err.startswith('error: ')
+    assert 'Traceback' not in err
+
+
+@test
+@params([
+    (['layout', 'deep', '--side', '3', '--min-tiles'],),
+    (['layout', 'deep'],),
+])
+def layout_needs_exactly_one_shape(argv):
+    try:
+        run(argv)
+    except SystemExit as exit:
+        assert exit.code == 2
+    else:
+        raise AssertionError('expected a usage error')
+
+
+@test
+def fill_prints_the_file_with_gaps_filled():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / '2026-11-20.txt'
+        path.write_text('S T _ P\n\n---\nSTOP 🛑\n', encoding='utf-8')
+        words = Path(tmp) / 'words'
+        words.write_text('stop\nstep\n')
+        code, out, err = run(['fill', path, '-d', words, '--time', '1'])
+    assert code == 0
+    assert '_' not in out
+    assert out.endswith('---\nSTOP 🛑\n')
+
+
+@test
+def fill_reports_a_broken_board():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / '2026-11-20.txt'
+        path.write_text('S\tT\n\n---\nSTOP\n')
+        code, out, err = run(['fill', path, '-d', WORDS_PATH])
+    assert code == 1
+    assert err.startswith('error: ')
+    assert 'Traceback' not in err

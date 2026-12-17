@@ -87,7 +87,8 @@ Authoring a puzzle
 ------------------
 
 1. Write the board in a new file in a directory of your own, for example
-   `puzzles/2026-11-20.txt`.
+   `puzzles/2026-11-20.txt`, or let `layout` start one for you (see
+   [Laying out words](#laying-out-words) below).
 2. List every word on it:
 
    ```sh
@@ -135,9 +136,43 @@ Authoring a puzzle
    a mistake. Progress the player has saved survives a corrected puzzle:
    words no longer in it are dropped.
 
-`solve`, `check` and `publish` take `-d DICT` to use a different word
-list; `publish` and `deploy` take `--remote HOST:PATH`. A problem with
+`solve`, `check`, `publish`, `layout` and `fill` take `-d DICT` to use
+a different word list; `publish` and `deploy` take `--remote HOST:PATH`. A problem with
 the input or the setup is reported as `error: …` with exit status 1.
+
+
+### Laying out words
+
+`layout` packs words onto a board, reusing tiles whose letters the words
+share, and prints a puzzle file with the words under `---`:
+
+```sh
+uv run hexxle layout deep multiple superpower --side 3 > puzzles/2026-11-20.txt
+uv run hexxle layout summer pool braai wine --min-tiles
+```
+
+`--side N` uses a hexagon with sides of N tiles, and fills the tiles the
+words do not use with the letters that put the most dictionary words on
+the board. `--no-fill` leaves them as `_` instead. `--min-tiles` uses
+any shape, with as few tiles as it can find. On stderr it says how many
+tiles the words use, and the fewest they could possibly need: for each
+letter, the most times it appears in any one word.
+
+`fill` fills the `_` tiles of an existing puzzle file and prints the
+result; nothing else in the file changes. To keep a gap, change its `_`
+to a space first: both are gaps, but `fill` only replaces `_`.
+
+```sh
+uv run hexxle layout like deserts miss rain --side 3 --no-fill > draft.txt
+# edit draft.txt: turn the _ you want to keep into spaces
+uv run hexxle fill draft.txt > puzzles/2026-11-20.txt
+```
+
+Both search for `--time SECONDS` (default 30) and make random choices,
+so runs differ unless you give `--seed N`. The search is best effort:
+"no layout found" does not prove that none exists, and a `--min-tiles`
+board is the smallest found, not proven the smallest. Try another seed
+or a longer time.
 
 
 Settings
