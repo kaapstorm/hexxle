@@ -1,4 +1,5 @@
 import random
+import time
 
 from testsweet import catch_exceptions, params, test
 
@@ -9,6 +10,7 @@ from hexxle.errors import HexxleError
 from hexxle.layout import (
     hexagon_cells,
     layout_hexagon,
+    layout_min_tiles,
     lower_bound,
     normalise_words,
     render_puzzle,
@@ -105,3 +107,26 @@ def layout_hexagon_refuses_words_that_cannot_fit():
 def layout_hexagon_gives_up_when_nothing_fits():
     assert layout_hexagon(
         ['ABCDEFG', 'ACEGBDF'], 2, random.Random(1), 5) is None
+
+
+@test
+def layout_min_tiles_reaches_the_known_minimum():
+    words = ['FIANCEE', 'FENCE', 'FACE']
+    tiles = layout_min_tiles(words, random.Random(1), 1)
+    assert len(tiles) == 8
+    assert_traceable(tiles, words)
+
+
+@test
+def layout_min_tiles_stops_at_the_lower_bound():
+    start = time.monotonic()
+    tiles = layout_min_tiles(['STOP', 'POTS'], random.Random(1), 20)
+    assert len(tiles) == 4
+    assert time.monotonic() - start < 5
+
+
+@test
+def layout_min_tiles_places_the_summer_words():
+    tiles = layout_min_tiles(SUMMER, random.Random(1), 3)
+    assert_traceable(tiles, SUMMER)
+    assert len(tiles) <= 35

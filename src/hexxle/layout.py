@@ -157,6 +157,83 @@ def layout_hexagon(
         return None
 
 
+# Improvement steps without a smaller layout before ``layout_min_tiles``
+# starts again from a fresh greedy layout.
+PATIENCE = 500
+
+
+def layout_min_tiles(
+    words: list[str], rng: random.Random, seconds: float,
+) -> dict[Pos, str]:
+    """The layout with the fewest tiles found in ``seconds``.
+
+    Each round builds a layout greedily, then repeatedly takes out a few
+    words and puts them back, keeping the change unless it adds tiles.
+    The first layout is always finished, however long it takes.
+    """
+    target = lower_bound(words)
+    deadline = time.monotonic() + seconds
+    best = None
+    try:
+        while best is None or len(best) > target:
+            paths = {}
+            for word in _longest_first(words, rng):
+                _insert(paths, word, rng,
+                        deadline if best else float('inf'))
+            size = len(_tiles(paths))
+            if best is None or size < len(best):
+                best = _tiles(paths)
+            stale = 0
+            while stale < PATIENCE and len(best) > target:
+                trial = dict(paths)
+                removed = rng.sample(words, rng.randint(1, min(3, len(words))))
+                for word in removed:
+                    del trial[word]
+                for word in removed:
+                    _insert(trial, word, rng, deadline)
+                trial_size = len(_tiles(trial))
+                stale += 1
+                if trial_size <= size:
+                    paths, size = trial, trial_size
+                if size < len(best):
+                    best = _tiles(paths)
+                    stale = 0
+    except _OutOfTime:
+        pass
+    return best
+
+
+def _tiles(paths: dict[str, list[Pos]]) -> dict[Pos, str]:
+    tiles = {}
+    for word, path in paths.items():
+        tiles.update(zip(path, word))
+    return tiles
+
+
+def _insert(
+    paths: dict[str, list[Pos]],
+    word: str,
+    rng: random.Random,
+    deadline: float,
+) -> None:
+    """Add ``word`` to ``paths`` along a path that adds fewest tiles.
+
+    New tiles grow from the edge of the board, never apart from it.
+    """
+    tiles = _tiles(paths)
+    if tiles:
+        edge = {pos for tile in tiles for pos in neighbours(tile)}
+        starts = list(tiles) + sorted(edge - set(tiles))
+    else:
+        starts = [(0, 0)]
+    for budget in range(len(word) + 1):
+        options = _paths(word, tiles, starts, lambda pos: True, budget,
+                         deadline)
+        if options:
+            paths[word] = rng.choice(options)[1]
+            return
+
+
 def render_puzzle(
     tiles: dict[Pos, str], spare: set[Pos], words: list[str],
 ) -> str:
