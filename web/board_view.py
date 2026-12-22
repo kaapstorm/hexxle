@@ -1,7 +1,8 @@
 """Draw the board in ``svg#board`` and let a finger trace words on it.
 
 All rules live in ``hexxle.core``; this module only turns pointer events
-into ``Trace`` calls, reflects the trace in the page and shows the hint
+into ``Trace`` calls, reflects the trace in the page (the word itself
+through a ``Readout``) and shows the hint
 numbers and dimming a ``Game`` reports for each tile. A pointer move
 is the hot path, so it touches the DOM only when the trace changes.
 """
@@ -37,10 +38,10 @@ def _point(x, y):
 
 
 class BoardView:
-    def __init__(self, on_submit):
+    def __init__(self, on_submit, readout):
         self._on_submit = on_submit
+        self._readout = readout
         self._svg = document.querySelector('svg#board')
-        self._word = document.querySelector('#word')
         self._board = None
         self._trace = None
         self._line = None
@@ -171,7 +172,7 @@ class BoardView:
         armed = screen_y < self._top
         if armed != self._trace.armed:
             self._trace.set_armed(armed)
-            self._word.classList.toggle('cancelling', armed)
+            self._readout.set_cancelling(armed)
         a, b, c, d, e, f = self._to_svg
         x = a * screen_x + c * screen_y + e
         y = b * screen_x + d * screen_y + f
@@ -197,7 +198,7 @@ class BoardView:
 
     def _end(self):
         self._pointer = None
-        self._word.classList.remove('cancelling')
+        self._readout.set_cancelling(False)
         self._show()
 
     def _show(self):
@@ -212,7 +213,7 @@ class BoardView:
             self._tiles[pos].classList.remove('in-path')
         for pos in path[same:]:
             self._tiles[pos].classList.add('in-path')
-        self._word.textContent = self._trace.word()
+        self._readout.trace(self._trace.word())
         self._line.setAttribute(
             'points', ' '.join(self._points[pos] for pos in path))
         self._shown = path

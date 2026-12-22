@@ -6,13 +6,19 @@ from playwright.sync_api import Page
 from testsweet import params, test
 
 from hexxle.site import site_server
-from tests.browser.support import open_page, tile, trace, wait_until_ready
+from tests.browser.support import (
+    open_page,
+    shown,
+    tile,
+    trace,
+    wait_until_ready,
+)
 from tests.core.examples import EXAMPLE, PATHS
 from tests.fixture_paths import PUZZLES
 
 STORAGE_KEY = 'hexxle:2026-11-20'
-# How long a message shows before it fades: MESSAGE_MS in game_view.py.
-MESSAGE_MS = 1800
+# How long a message shows before it fades: MESSAGE_MS in readout.py.
+MESSAGE_MS = 2800
 
 # Stand-ins for the clipboard, which records what is copied, refuses, or
 # is missing as it is on a page that is not https or localhost.
@@ -39,21 +45,19 @@ Storage.prototype.setItem = function () { throw new Error('no storage'); };
 """
 
 
-def play(page: Page, word: str) -> tuple[str | None, str]:
-    """Trace ``word`` and return ``#message``'s outcome and text."""
+def play(page: Page, word: str) -> tuple[str | None, str, str]:
+    """Trace ``word`` and return what is then shown above the board."""
     trace(page, PATHS[word])
-    return shown_message(page)
-
-
-def shown_message(page: Page) -> tuple[str | None, str]:
-    """``#message``'s outcome and text."""
-    message = page.locator('#message')
-    return message.get_attribute('data-outcome'), message.text_content()
+    return shown(page)
 
 
 def is_fading(page: Page) -> bool:
-    classes = page.locator('#message').get_attribute('class') or ''
+    classes = page.locator('#readout').get_attribute('class') or ''
     return 'fading' in classes.split()
+
+
+def board_top(page: Page) -> float:
+    return page.locator('svg#board').bounding_box()['y']
 
 
 def hints(page: Page, pos: tuple[int, int]) -> tuple[str, str]:
@@ -78,13 +82,13 @@ def listed(page: Page, group: str) -> list[str]:
 def reports_each_outcome():
     words = ['TAX', 'EXACT', 'EXACT', 'LUXE', 'ACED']
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        shown = [play(page, word) for word in words]
-    assert shown == [
-        ('too_short', 'TAX is too short'),
-        ('found', 'Found EXACT!'),
-        ('already', 'Already found EXACT'),
-        ('bonus', 'LUXE is a bonus word!'),
-        ('not_a_word', 'ACED is not in this puzzle'),
+        outcomes = [play(page, word) for word in words]
+    assert outcomes == [
+        ('too_short', 'TAX', 'is too short'),
+        ('found', 'EXACT', 'found!'),
+        ('already', 'EXACT', 'already found'),
+        ('bonus', 'LUXE', 'is a bonus word!'),
+        ('not_a_word', 'ACED', 'is not in this puzzle'),
     ]
 
 
@@ -98,12 +102,12 @@ def a_word_with_an_emoji_shows_it_when_found():
         (Path(tmp) / '2026-11-20.txt').write_text(themed, encoding='utf-8')
         with site_server(puzzles_dir=Path(tmp)) as base:
             with open_page(base) as page:
-                shown = [play(page, word)[1] for word in words]
-    assert shown == [
-        'LUXE is a bonus word! \u2728',
-        'Found EXACT! \U0001f3af',
-        'Already found EXACT',
-        'Found TAXI. \U0001f695 Puzzle complete!',
+                outcomes = [play(page, word)[1:] for word in words]
+    assert outcomes == [
+        ('LUXE \u2728', 'is a bonus word!'),
+        ('EXACT \U0001f3af', 'found!'),
+        ('EXACT \U0001f3af', 'already found'),
+        ('TAXI \U0001f695', 'found! Puzzle complete!'),
     ]
 
 
@@ -113,14 +117,14 @@ def the_message_fades_and_is_cleared():
         page.clock.install()
         play(page, 'EXACT')
         page.clock.run_for(MESSAGE_MS - 100)
-        shown = shown_message(page), is_fading(page)
+        showing = shown(page), is_fading(page)
         page.clock.run_for(200)
-        fading = shown_message(page), is_fading(page)
+        fading = shown(page), is_fading(page)
         page.clock.run_for(400)
-        cleared = shown_message(page), is_fading(page)
-    assert shown == (('found', 'Found EXACT!'), False)
-    assert fading == (('found', 'Found EXACT!'), True)
-    assert cleared == ((None, ''), False)
+        cleared = shown(page), is_fading(page)
+    assert showing == (('found', 'EXACT', 'found!'), False)
+    assert fading == (('found', 'EXACT', 'found!'), True)
+    assert cleared == ((None, '', ''), False)
 
 
 @test
@@ -131,14 +135,44 @@ def a_new_message_gets_its_full_time():
         page.clock.run_for(1500)
         play(page, 'LUXE')
         page.clock.run_for(MESSAGE_MS - 100)
-        shown = shown_message(page), is_fading(page)
+        showing = shown(page), is_fading(page)
         page.clock.run_for(200)
         fading = is_fading(page)
         page.clock.run_for(400)
-        cleared = shown_message(page)
-    assert shown == (('bonus', 'LUXE is a bonus word!'), False)
+        cleared = shown(page)
+    assert showing == (('bonus', 'LUXE', 'is a bonus word!'), False)
     assert fading
-    assert cleared == (None, '')
+    assert cleared == (None, '', '')
+
+
+@test
+def tracing_replaces_an_outcome_at_once():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        page.clock.install()
+        play(page, 'EXACT')
+        trace(page, PATHS['TAX'], release=False)
+        replaced = shown(page)
+        # Past the time the first outcome would have faded and cleared.
+        page.clock.run_for(MESSAGE_MS + 100)
+        fading = is_fading(page)
+        page.clock.run_for(500)
+        later = shown(page)
+        page.mouse.up()
+    assert replaced == (None, 'TAX', '')
+    assert not fading
+    assert later == (None, 'TAX', '')
+
+
+@test
+def the_outcome_shows_above_the_board_and_moves_nothing():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        before = board_top(page)
+        play(page, 'EXACT')
+        word = page.locator('#word').bounding_box()
+        message = page.locator('#message').bounding_box()
+        during = board_top(page)
+    assert word['y'] < message['y'] < before
+    assert during == before
 
 
 @test
@@ -150,9 +184,9 @@ def a_message_shown_during_a_fade_is_not_faded():
         was_fading = is_fading(page)
         play(page, 'LUXE')
         page.clock.run_for(1000)
-        shown = shown_message(page), is_fading(page)
+        showing = shown(page), is_fading(page)
     assert was_fading
-    assert shown == (('bonus', 'LUXE is a bonus word!'), False)
+    assert showing == (('bonus', 'LUXE', 'is a bonus word!'), False)
 
 
 @test
@@ -192,12 +226,12 @@ def shows_hints_and_dims_tiles():
 def completes_the_puzzle():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         play(page, 'EXACT')
-        _, text = play(page, 'TAXI')
+        completed = play(page, 'TAXI')
         body_classes = page.locator('body').get_attribute('class') or ''
-        _, bonus_text = play(page, 'LUXE')
-    assert text == 'Found TAXI. Puzzle complete!'
+        bonus = play(page, 'LUXE')
+    assert completed == ('found', 'TAXI', 'found! Puzzle complete!')
     assert 'complete' in body_classes.split()
-    assert bonus_text == 'LUXE is a bonus word!'
+    assert bonus == ('bonus', 'LUXE', 'is a bonus word!')
 
 
 @test
@@ -207,10 +241,9 @@ def remembers_progress_across_reloads():
         page.reload()
         wait_until_ready(page)
         progress = page.locator('#progress').text_content()
-        outcome, text = play(page, 'EXACT')
+        again = play(page, 'EXACT')
     assert progress == '1 of 2 words'
-    assert outcome == 'already'
-    assert text == 'Already found EXACT'
+    assert again == ('already', 'EXACT', 'already found')
 
 
 @test
@@ -221,9 +254,9 @@ def plays_despite_corrupt_saved_progress(value):
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, init_script=script) as page:
             progress = page.locator('#progress').text_content()
-            _, text = play(page, 'EXACT')
+            played = play(page, 'EXACT')
     assert progress == '0 of 2 words'
-    assert text == 'Found EXACT!'
+    assert played == ('found', 'EXACT', 'found!')
 
 
 @test
@@ -231,18 +264,18 @@ def plays_when_storage_is_unavailable():
     # open_page fails the test if the page logs any console error.
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, init_script=BREAK_STORAGE) as page:
-            _, text = play(page, 'EXACT')
+            played = play(page, 'EXACT')
             progress = page.locator('#progress').text_content()
     assert progress == '1 of 2 words'
-    assert text == 'Found EXACT!'
+    assert played == ('found', 'EXACT', 'found!')
 
 
-def share(page: Page) -> tuple[str | None, str]:
+def share(page: Page) -> tuple[str | None, str, str]:
     """Press Share and return the message it leads to."""
     page.locator('#share').click()
     page.wait_for_function(
         "document.querySelector('#message').textContent !== ''")
-    return shown_message(page)
+    return shown(page)
 
 
 @test
@@ -254,7 +287,7 @@ def sharing_copies_progress_and_a_link_to_the_puzzle():
             page.clock.run_for(5000)
             message = share(page)
             copied = page.evaluate('window.copied')
-    assert message == ('copied', 'Copied to clipboard')
+    assert message == ('copied', '', 'Copied to clipboard')
     assert copied == (
         'Hexxle · 20 Nov 2026\n'
         'Found 1 of 2 words.\n'
@@ -267,4 +300,4 @@ def sharing_says_when_it_could_not_copy(script):
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, init_script=script) as page:
             message = share(page)
-    assert message == ('not_copied', 'Could not copy')
+    assert message == ('not_copied', '', 'Could not copy')
