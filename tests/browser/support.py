@@ -126,3 +126,10 @@ def show_puzzles(page: Page) -> list[str]:
         for index in range(links.count())
     ]
 
+
+def choose_puzzle(page: Page, nth: int) -> None:
+    """Choose link ``nth`` in the puzzles list and wait for the switch."""
+    if not page.locator('nav#puzzles').is_visible():
+        show_puzzles(page)
+    page.locator('nav#puzzles a').nth(nth).click()
+    wait_until_ready(page)

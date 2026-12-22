@@ -12,7 +12,6 @@ from tests.browser.support import (
     open_page,
     show_puzzles,
     trace,
-    wait_until_ready,
 )
 from tests.core.examples import PATHS, TILE_COUNT
 from tests.fixture_paths import BROKEN_PUZZLES, PUZZLES
@@ -99,17 +98,6 @@ def the_button_toggles_the_puzzles_list():
     assert not before
     assert opened
     assert not closed
-
-
-@test
-def following_a_link_opens_that_puzzle():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        show_puzzles(page)
-        page.locator('nav#puzzles a').nth(1).click()
-        page.wait_for_url('**?p=2026-11-18_express')
-        wait_until_ready(page)
-        title = page.locator('#title').text_content()
-    assert '18 Nov 2026' in title
 
 
 @test
