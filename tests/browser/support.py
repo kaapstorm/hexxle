@@ -116,6 +116,16 @@ def open_page(
     assert errors == [], errors
 
 
+def shown(page: Page) -> tuple[str | None, str, str]:
+    """The message's outcome, the word line and the message line."""
+    message = page.locator('#message')
+    return (
+        message.get_attribute('data-outcome'),
+        page.locator('#word').text_content(),
+        message.text_content(),
+    )
+
+
 def show_puzzles(page: Page) -> list[str]:
     """Open the puzzles list and return its links' hrefs."""
     page.locator('#show-puzzles').click()

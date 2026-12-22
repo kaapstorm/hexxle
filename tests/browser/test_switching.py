@@ -28,8 +28,7 @@ STAYED = 'window.stayed === true'
 
 EXPRESS_URL = '**/puzzles/2026-11-18_express.txt'
 NEWEST_URL = '**/puzzles/2026-11-20.txt'
-COULD_NOT_LOAD = (
-    'Could not load the puzzle. Check your connection and try again.')
+COULD_NOT_LOAD = 'Could not load the puzzle. Try again.'
 
 # A stand-in for the clipboard that keeps everything copied.
 COUNT_CLIPBOARD = """
@@ -71,7 +70,7 @@ def switches_without_reloading():
 @test
 def a_puzzle_switched_to_plays_like_one_opened():
     # A second set of listeners would submit EXACT twice, and the
-    # message would be 'Already found EXACT'.
+    # message would be 'already found'.
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         choose_puzzle(page, 1)
         choose_puzzle(page, 0)
@@ -79,7 +78,7 @@ def a_puzzle_switched_to_plays_like_one_opened():
         message = page.locator('#message').text_content()
         progress = page.locator('#progress').text_content()
         hint = tile(page, (1, 0)).locator('text.hint-starts').text_content()
-    assert message == 'Found EXACT!'
+    assert message == 'found!'
     assert progress == '1 of 2 words'
     assert hint == '1'
 
@@ -141,7 +140,7 @@ def switches_from_a_notice():
             url = page.url
     assert 'notice' not in classes.split()
     assert board_visible
-    assert message == 'Found EXACT!'
+    assert message == 'found!'
     assert url == base + '?p=2026-11-20'
 
 
@@ -193,10 +192,15 @@ def keeps_the_board_when_a_puzzle_cannot_be_loaded(action, allowed, text):
         with open_page(
             base, prepare=answer_express(action), allow_errors=allowed,
         ) as page:
+            board = page.locator('svg#board')
+            before = board.bounding_box()['y']
             choose_puzzle(page, 1)
             message = page.locator('#message')
             shown = message.text_content()
             outcome = message.get_attribute('data-outcome')
+            word = page.locator('#word').text_content()
+            box = message.bounding_box()
+            after = board.bounding_box()['y']
             url = page.url
             title = page.locator('#title').text_content()
             notice = page.locator('#notice').is_visible()
@@ -205,12 +209,16 @@ def keeps_the_board_when_a_puzzle_cannot_be_loaded(action, allowed, text):
             show_puzzles(page)
             current = page.locator('nav#puzzles a').nth(0).get_attribute(
                 'aria-current')
-    assert shown.startswith(text)
+    assert shown == text
     assert outcome == 'not_loaded'
+    assert word == ''
+    # However long, the message sits above the board and moves nothing.
+    assert box['y'] + box['height'] <= before
+    assert after == before
     assert url == base
     assert '20 Nov 2026' in title
     assert not notice
-    assert played == 'Found EXACT!'
+    assert played == 'found!'
     assert current == 'page'
 
 
@@ -341,17 +349,21 @@ def back_to_an_unknown_puzzle_shows_the_notice():
             page.locator('body.notice').wait_for()
             notice = page.locator('#notice').text_content()
             board_hidden = page.locator('svg#board').is_hidden()
+            share_hidden = page.locator('#share').is_hidden()
             show_puzzles(page)
             marked = page.locator('nav#puzzles a[aria-current]').count()
             page.go_forward()
             wait_for_title(page, '20 Nov 2026')
             page.locator('body:not(.notice)').wait_for()
             board_visible = page.locator('svg#board').is_visible()
+            share_visible = page.locator('#share').is_visible()
             stayed = page.evaluate(STAYED)
     assert notice == 'Puzzle not found'
     assert board_hidden
+    assert share_hidden
     assert marked == 0
     assert board_visible
+    assert share_visible
     assert stayed
 
 
@@ -404,7 +416,7 @@ def back_cancels_a_trace_in_progress():
     assert in_path == 0
     assert moved_word == ''
     assert message == ''
-    assert played == 'Found EXACT!'
+    assert played == 'found!'
 
 
 @test

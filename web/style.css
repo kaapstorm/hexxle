@@ -35,7 +35,7 @@
   /* Vertical space taken by everything above and just below the board
      (heading, title, word, message, progress); the found words may
      scroll below. */
-  --chrome-height: 14.25rem;
+  --chrome-height: 13rem;
   color-scheme: light dark;
 }
 
@@ -79,8 +79,8 @@ main {
   padding: 0 0.5rem;
 }
 
-/* The heading stays centred; the Puzzles button sits at its right so
-   the board below does not move. */
+/* The heading stays centred; the Puzzles button sits at its left and
+   the Share button at its right, so the board below does not move. */
 header {
   position: relative;
   width: 100%;
@@ -119,24 +119,26 @@ h1::before {
   line-height: 1.25rem;
 }
 
-/* Progress with the Share button beside it. The height is fixed so
-   that the button, which is taller than the text, moves nothing. */
-#status {
+/* The word being traced and, beneath it, what became of it. Two lines
+   are always kept for them, so the board never moves. A message about
+   no word starts on the empty word's line, and may wrap onto the
+   second. A word never wraps, which would push its message onto the
+   board: one too wide for the screen stays centred and loses its ends. */
+#readout {
   display: flex;
-  gap: 0.75rem;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 1.75rem;
-}
-
-#status #progress {
-  margin: 0;
+  width: 100%;
+  max-width: 30rem;
+  height: 4rem;
+  margin: 0.5rem 0;
+  overflow-x: clip;
+  text-align: center;
 }
 
 #word,
 #message {
-  min-height: 2rem;
-  margin: 0.5rem 0;
+  margin: 0;
   font-size: 1.5rem;
   line-height: 2rem;
 }
@@ -145,6 +147,7 @@ h1::before {
   font-family: var(--serif);
   font-weight: 700;
   letter-spacing: 0.18em;
+  white-space: nowrap;
 }
 
 #word.cancelling {
@@ -165,14 +168,14 @@ h1::before {
   color: var(--glaze-ink);
 }
 
-/* A message fades out before it is cleared; a new one appears at once.
-   The duration matches FADE_MS in game_view.py. */
-#message.fading {
+/* A word and its message fade out together before they are cleared; a
+   new one appears at once. The duration matches FADE_MS in readout.py. */
+#readout.fading {
   opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #message.fading {
+  #readout.fading {
     transition: opacity 0.4s ease-out;
   }
 }
@@ -345,13 +348,17 @@ body.complete #message[data-outcome="found"] {
 }
 
 #show-puzzles {
-  position: absolute;
-  top: 0.6rem;
+  left: 0;
+}
+
+#share {
   right: 0;
 }
 
 #show-puzzles,
 #share {
+  position: absolute;
+  top: 0.6rem;
   padding: 0.2rem 0.65rem;
   border: 1.5px solid var(--glaze);
   border-radius: 0.35rem;
@@ -474,9 +481,9 @@ body.notice #notice {
 
 body.notice #board,
 body.notice #title,
-body.notice #word,
-body.notice #message,
-body.notice #status,
+body.notice #readout,
+body.notice #progress,
+body.notice #share,
 body.notice #found {
   display: none;
 }

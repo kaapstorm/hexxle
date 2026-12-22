@@ -15,18 +15,18 @@
       <h1>Hexxle</h1>
       <button id="show-puzzles" type="button" aria-expanded="false"
               aria-controls="puzzles" hidden>Puzzles</button>
+      <button id="share" type="button" hidden>Share</button>
     </header>
     <nav id="puzzles" aria-label="Puzzles" hidden></nav>
     <p id="notice" role="status"></p>
     <p id="title"></p>
-    <p id="word" aria-live="polite"></p>
+    <div id="readout">
+      <p id="word" aria-live="polite"></p>
+      <p id="message" aria-live="polite"></p>
+    </div>
     <svg id="board" xmlns="http://www.w3.org/2000/svg" role="img"
          aria-label="Letter board"></svg>
-    <p id="message" aria-live="polite"></p>
-    <div id="status">
-      <p id="progress"></p>
-      <button id="share" type="button" hidden>Share</button>
-    </div>
+    <p id="progress"></p>
     <div id="found"></div>
   </main>
   <script type="mpy" src="./main.txt" config="./pyscript.json"></script>
