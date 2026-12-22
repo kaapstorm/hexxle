@@ -26,17 +26,22 @@ def puzzle_url(ident):
 
 
 class ShareButton:
-    def __init__(self, ident, game, show_message):
+    def __init__(self, show_message):
         """``show_message(text, kind)`` tells the player what happened."""
-        self._ident = ident
-        self._game = game
+        self._ident = None
+        self._game = None
         self._show_message = show_message
         self._click_proxy = create_proxy(self._share)
         self._copied_proxy = create_proxy(self._copied)
         self._refused_proxy = create_proxy(self._refused)
-        button = document.querySelector('#share')
-        button.addEventListener('click', self._click_proxy)
-        button.hidden = False
+        self._button = document.querySelector('#share')
+        self._button.addEventListener('click', self._click_proxy)
+
+    def show(self, ident, game):
+        """Share ``game``, the puzzle ``ident``, from now on."""
+        self._ident = ident
+        self._game = game
+        self._button.hidden = False
 
     def _share(self, event):
         text = share_text(self._ident, self._game, puzzle_url(self._ident))

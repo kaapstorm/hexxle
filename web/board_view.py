@@ -37,25 +37,16 @@ def _point(x, y):
 
 
 class BoardView:
-    def __init__(self, board, on_submit):
-        self._board = board
+    def __init__(self, on_submit):
         self._on_submit = on_submit
-        self._trace = Trace(board)
         self._svg = document.querySelector('svg#board')
         self._word = document.querySelector('#word')
-        self._draw()
-        self._line = self._svg.querySelector('#trace-line')
+        self._board = None
+        self._trace = None
+        self._line = None
         self._tiles = {}
         self._points = {}
         self._hints = {}
-        for pos in board.positions():
-            group = self._svg.querySelector(
-                'g.tile[data-pos="%s"]' % _pos_key(pos))
-            self._tiles[pos] = group
-            self._points[pos] = _point(*tile_centre(pos, TILE_SIZE))
-            self._hints[pos] = (
-                group.querySelector('text.hint-starts'),
-                group.querySelector('text.hint-uses'))
         self._shown = []
         self._pointer = None
         self._to_svg = None
@@ -71,6 +62,40 @@ class BoardView:
         ]
         for kind, handler in self._handlers:
             self._svg.addEventListener(kind, handler)
+
+    def end_trace(self):
+        """Drop a trace under way, as if it had never begun."""
+        if self._pointer is None:
+            return
+        pointer = self._pointer
+        self._trace.cancel()
+        # Clears ``_pointer``, so the ``lostpointercapture`` that the
+        # release causes is ignored.
+        self._end()
+        # A JS function that throws cannot be caught from MicroPython,
+        # so release only a capture that is held.
+        if self._svg.hasPointerCapture(pointer):
+            self._svg.releasePointerCapture(pointer)
+
+    def show(self, board):
+        """Draw ``board`` in place of any other, ending a trace under way."""
+        self.end_trace()
+        self._board = board
+        self._trace = Trace(board)
+        self._draw()
+        self._line = self._svg.querySelector('#trace-line')
+        self._tiles = {}
+        self._points = {}
+        self._hints = {}
+        for pos in board.positions():
+            group = self._svg.querySelector(
+                'g.tile[data-pos="%s"]' % _pos_key(pos))
+            self._tiles[pos] = group
+            self._points[pos] = _point(*tile_centre(pos, TILE_SIZE))
+            self._hints[pos] = (
+                group.querySelector('text.hint-starts'),
+                group.querySelector('text.hint-uses'))
+        self._shown = []
 
     def _draw(self):
         min_x, min_y, width, height = board_box(self._board, TILE_SIZE)
