@@ -41,6 +41,8 @@ class PuzzleList:
     def set_current(self, ident):
         """Mark ``ident`` as the puzzle being played; ``None`` for none."""
         self._current = ident
+        if not self._nav.hidden:
+            self._render()
 
     def _toggle(self, event):
         if self._nav.hidden:

@@ -1,9 +1,10 @@
 """Choose a puzzle, load it and start the game.
 
-A puzzle is chosen in two ways. At start-up, ``?p=<identifier>`` picks
-it; without that, the first in the index (the newest). From the puzzles
-list, the puzzle is shown in the running page and the address is then
-set to its URL, so only start-up loads the page.
+A puzzle is chosen in three ways. At start-up, ``?p=<identifier>``
+picks it; without that, the first in the index (the newest). From the
+puzzles list, the puzzle is shown in the running page and the address
+is then set to its URL. Back and Forward change the address, and the
+puzzle it names is shown. Only start-up loads the page.
 
 Problems are shown in ``#notice`` instead of a board, except that a
 puzzle chosen from the list which cannot be opened leaves the board on
@@ -21,6 +22,7 @@ import io
 import sys
 
 from pyscript import document, fetch, window
+from pyscript.ffi import create_proxy
 
 import store
 from board_view import BoardView
@@ -191,6 +193,9 @@ def show_puzzle(ident, puzzle, loaded):
 def replace_with_notice(text):
     """Show ``text`` in place of the board; no puzzle is then on screen."""
     global current, game
+    if board_view is not None:
+        # The board is hidden, so a trace on it could never be finished.
+        board_view.end_trace()
     current = None
     game = None
     puzzle_list.set_current(None)
@@ -198,7 +203,11 @@ def replace_with_notice(text):
 
 
 def match_address():
-    """Make the address name the puzzle on screen, if it names another."""
+    """Make the address name the puzzle on screen, if it names another.
+
+    It names another after a choice from the puzzles list, and when
+    Back or Forward changed it for a puzzle that was then dropped.
+    """
     if choose(index, requested_puzzle()) != current:
         window.history.pushState(None, '', '?p=' + current)
 
@@ -215,9 +224,11 @@ def show_failure(text, from_menu):
 
     A puzzle chosen from the list leaves the board that is showing
     alone, and says so in the message line. Otherwise there is no board
-    to keep, so a notice takes its place.
+    to keep, or the address no longer matches it, so a notice takes its
+    place.
     """
     if from_menu and current is not None:
+        match_address()
         game_view.show_message(text, NOT_LOADED)
         return
     replace_with_notice(text)
@@ -270,8 +281,27 @@ def on_choose(ident):
     if ident == current:
         # Nothing to open, but a puzzle still on its way is dropped.
         drop_requests()
+        match_address()
         return
     request_puzzle(ident, True)
+
+
+def on_history(event):
+    """Back or Forward changed the address: show the puzzle it names."""
+    ident = choose(index, requested_puzzle())
+    if ident is None:
+        drop_requests()
+        replace_with_notice(NOT_FOUND)
+    elif ident == current:
+        # Only the fragment changed, or the address has come back to
+        # the puzzle on screen while another was on its way.
+        drop_requests()
+    else:
+        request_puzzle(ident, False)
+
+
+# Kept so that the listener lives as long as the page.
+history_proxy = create_proxy(on_history)
 
 
 async def start():
@@ -283,6 +313,9 @@ async def start():
         return
     chosen = choose(index, requested_puzzle())
     puzzle_list = PuzzleList(index, chosen, on_choose)
+    # Set as a property: ``window.addEventListener`` called from
+    # MicroPython fails with 'Illegal invocation'.
+    window.onpopstate = history_proxy
     if chosen is None:
         show_notice(NOT_FOUND)
         return

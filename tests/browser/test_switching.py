@@ -9,6 +9,7 @@ from hexxle.site import site_server
 from tests.browser.support import (
     FAILED_RESOURCE,
     MISSING_RESOURCE,
+    centre,
     choose_puzzle,
     open_page,
     show_puzzles,
@@ -298,6 +299,178 @@ def choosing_the_puzzle_the_address_names_adds_no_history():
     assert '20 Nov 2026' in title
     assert after == before
     assert url == base
+
+
+def wait_for_title(page: Page, text: str) -> None:
+    """Wait until ``#title`` contains ``text``.
+
+    Back and Forward can return before the page has acted on them, so
+    the ready flag is no guide.
+    """
+    page.locator('#title').filter(has_text=text).wait_for()
+
+
+@test
+def back_and_forward_switch_without_reloading():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        page.evaluate(MARK)
+        choose_puzzle(page, 1)
+        page.go_back()
+        wait_for_title(page, '20 Nov 2026')
+        back_url = page.url
+        page.go_forward()
+        wait_for_title(page, '18 Nov 2026')
+        forward_url = page.url
+        stayed = page.evaluate(STAYED)
+        show_puzzles(page)
+        current = page.locator('nav#puzzles a').nth(1).get_attribute(
+            'aria-current')
+    assert back_url == base
+    assert forward_url == base + '?p=' + EXPRESS
+    assert stayed
+    assert current == 'page'
+
+
+@test
+def back_to_an_unknown_puzzle_shows_the_notice():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base + '?p=2020-01-01') as page:
+            page.evaluate(MARK)
+            choose_puzzle(page, 0)
+            page.go_back()
+            page.locator('body.notice').wait_for()
+            notice = page.locator('#notice').text_content()
+            board_hidden = page.locator('svg#board').is_hidden()
+            show_puzzles(page)
+            marked = page.locator('nav#puzzles a[aria-current]').count()
+            page.go_forward()
+            wait_for_title(page, '20 Nov 2026')
+            page.locator('body:not(.notice)').wait_for()
+            board_visible = page.locator('svg#board').is_visible()
+            stayed = page.evaluate(STAYED)
+    assert notice == 'Puzzle not found'
+    assert board_hidden
+    assert marked == 0
+    assert board_visible
+    assert stayed
+
+
+@test
+def back_to_a_puzzle_that_cannot_be_loaded_shows_the_notice():
+    # The express puzzle loads once, then the connection goes.
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(
+            base + '?p=' + EXPRESS, allow_errors=(FAILED_RESOURCE,),
+        ) as page:
+            page.evaluate(MARK)
+            choose_puzzle(page, 0)
+            page.route(EXPRESS_URL, lambda route: route.abort())
+            page.go_back()
+            page.locator('body.notice').wait_for()
+            notice = page.locator('#notice').text_content()
+            stayed = page.evaluate(STAYED)
+            show_puzzles(page)
+            marked = page.locator('nav#puzzles a[aria-current]').count()
+            # The puzzle that was on screen can be chosen again.
+            choose_puzzle(page, 0)
+            title = page.locator('#title').text_content()
+            board_visible = page.locator('svg#board').is_visible()
+    assert notice == COULD_NOT_LOAD
+    assert stayed
+    assert marked == 0
+    assert '20 Nov 2026' in title
+    assert board_visible
+
+
+@test
+def back_cancels_a_trace_in_progress():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        choose_puzzle(page, 1)
+        trace(page, STOP[:3], release=False)
+        page.go_back()
+        wait_for_title(page, '20 Nov 2026')
+        word = page.locator('#word').text_content()
+        in_path = page.locator('g.tile.in-path').count()
+        # The pointer is still down: it moves over the new board and
+        # lifts, and none of that belongs to a trace.
+        page.mouse.move(*centre(tile(page, PATHS['TAXI'][0])), steps=5)
+        page.mouse.move(*centre(tile(page, PATHS['TAXI'][1])), steps=5)
+        moved_word = page.locator('#word').text_content()
+        page.mouse.up()
+        message = page.locator('#message').text_content()
+        trace(page, PATHS['EXACT'])
+        played = page.locator('#message').text_content()
+    assert word == ''
+    assert in_path == 0
+    assert moved_word == ''
+    assert message == ''
+    assert played == 'Found EXACT!'
+
+
+@test
+def back_to_a_notice_cancels_a_trace_in_progress():
+    # open_page fails the test if releasing the pointer logs an error.
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base + '?p=2020-01-01') as page:
+            choose_puzzle(page, 0)
+            trace(page, PATHS['EXACT'], release=False)
+            page.go_back()
+            page.locator('body.notice').wait_for()
+            page.mouse.up()
+            page.go_forward()
+            wait_for_title(page, '20 Nov 2026')
+            page.locator('body:not(.notice)').wait_for()
+            progress = page.locator('#progress').text_content()
+    assert progress == '0 of 2 words'
+
+
+@test
+def choosing_the_puzzle_on_screen_after_back_restores_its_address():
+    held = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        choose_puzzle(page, 1)
+        page.route(NEWEST_URL, hold)
+        page.go_back()
+        page.wait_for_url(base)
+        choose_puzzle(page, 1)          # the puzzle still on screen
+        url = page.url
+        held[0].continue_()
+        page.wait_for_timeout(500)
+        title = page.locator('#title').text_content()
+    assert url == base + '?p=' + EXPRESS
+    assert '18 Nov 2026' in title
+
+
+@test
+def back_with_the_menu_open_marks_the_puzzle_now_showing():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        choose_puzzle(page, 1)
+        show_puzzles(page)
+        page.go_back()
+        wait_for_title(page, '20 Nov 2026')
+        links = page.locator('nav#puzzles a')
+        currents = [links.nth(n).get_attribute('aria-current')
+                    for n in range(2)]
+    assert currents == ['page', None]
+
+
+@test
+def a_fragment_change_does_not_open_the_puzzle_again():
+    fetched = []
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        page.on('request', lambda request: fetched.append(request.url))
+        trace(page, PATHS['EXACT'][:3], release=False)
+        page.evaluate("location.hash = 'here'")
+        page.wait_for_timeout(500)
+        word = page.locator('#word').text_content()
+        ready = page.locator('html').get_attribute('data-ready')
+    assert fetched == []
+    assert word == 'EXA'
+    assert ready == '1'
 
 
 @test
