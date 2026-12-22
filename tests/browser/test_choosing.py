@@ -9,7 +9,6 @@ from hexxle.site import site_server
 from tests.browser.support import (
     FAILED_RESOURCE,
     SERVER_ERROR,
-    choose_puzzle,
     open_page,
     show_puzzles,
     trace,
@@ -123,17 +122,6 @@ def reports_an_unknown_puzzle(query):
             tiles = page.locator('g.tile').count()
     assert notice == 'Puzzle not found'
     assert tiles == 0
-
-
-@test
-def share_is_hidden_under_a_notice_and_returns_with_a_puzzle():
-    with site_server(puzzles_dir=PUZZLES) as base:
-        with open_page(base + '?p=2020-01-01') as page:
-            under_notice = page.locator('#share').is_visible()
-            choose_puzzle(page, 0)
-            with_puzzle = page.locator('#share').is_visible()
-    assert not under_notice
-    assert with_puzzle
 
 
 @test

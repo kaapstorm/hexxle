@@ -122,12 +122,17 @@ h1::before {
 /* The word being traced and, beneath it, what became of it. Two lines
    are always kept for them, so the board never moves. A message about
    no word starts on the empty word's line, and may wrap onto the
-   second. */
+   second. A word never wraps, which would push its message onto the
+   board: one too wide for the screen stays centred and loses its ends. */
 #readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
   max-width: 30rem;
   height: 4rem;
   margin: 0.5rem 0;
+  overflow-x: clip;
   text-align: center;
 }
 
@@ -138,14 +143,11 @@ h1::before {
   line-height: 2rem;
 }
 
-#word:empty {
-  display: none;
-}
-
 #word {
   font-family: var(--serif);
   font-weight: 700;
   letter-spacing: 0.18em;
+  white-space: nowrap;
 }
 
 #word.cancelling {
@@ -345,12 +347,6 @@ body.complete #message[data-outcome="found"] {
   }
 }
 
-#show-puzzles,
-#share {
-  position: absolute;
-  top: 0.6rem;
-}
-
 #show-puzzles {
   left: 0;
 }
@@ -361,6 +357,8 @@ body.complete #message[data-outcome="found"] {
 
 #show-puzzles,
 #share {
+  position: absolute;
+  top: 0.6rem;
   padding: 0.2rem 0.65rem;
   border: 1.5px solid var(--glaze);
   border-radius: 0.35rem;

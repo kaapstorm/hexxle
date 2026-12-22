@@ -7,6 +7,7 @@ from testsweet import params, test
 
 from hexxle.site import site_server
 from tests.browser.support import (
+    VIEWPORT,
     open_page,
     shown,
     tile,
@@ -37,6 +38,12 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 """
 NO_CLIPBOARD = """
 Object.defineProperty(navigator, 'clipboard', {value: undefined});
+"""
+
+# Put nineteen letters before the word's emoji.
+STRETCH_WORD = """
+const word = document.querySelector('#word');
+word.textContent = 'ABCDEFGHIJKLMNOPQRS' + word.textContent.slice(5);
 """
 
 BREAK_STORAGE = """
@@ -301,6 +308,32 @@ def sharing_says_when_it_could_not_copy(script):
         with open_page(base, init_script=script) as page:
             message = share(page)
     assert message == ('not_copied', '', 'Could not copy')
+
+
+@test
+def a_word_too_wide_for_the_screen_stays_on_its_line():
+    # A puzzle may hold a long word with an emoji; were it to wrap, the
+    # message would be pushed down over the board.
+    themed = EXAMPLE.replace('EXACT', 'EXACT \U0001f3af')
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / '2026-11-20.txt').write_text(themed, encoding='utf-8')
+        with site_server(puzzles_dir=Path(tmp)) as base:
+            with open_page(base) as page:
+                play(page, 'EXACT')
+                short = page.locator('#word').bounding_box()
+                page.evaluate(STRETCH_WORD)
+                long = page.locator('#word').bounding_box()
+                message = page.locator('#message').bounding_box()
+                scrolls = page.evaluate(
+                    'document.documentElement.scrollWidth'
+                    ' > document.documentElement.clientWidth')
+                top = board_top(page)
+    middle = VIEWPORT['width'] / 2
+    assert long['width'] > VIEWPORT['width']
+    assert long['height'] == short['height']
+    assert abs(long['x'] + long['width'] / 2 - middle) < 1
+    assert message['y'] + message['height'] <= top
+    assert not scrolls
 
 
 @test
