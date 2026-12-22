@@ -155,11 +155,14 @@ try:
     started = await start()  # noqa: F704
     if started is not None:
         ident, puzzle, game = started
-        board_view = BoardView(puzzle.board, on_submit)
+        board_view = BoardView(on_submit)
+        board_view.show(puzzle.board)
         board_view.show_hints(game)
-        game_view = GameView(game, ident)
+        game_view = GameView()
+        game_view.show(game, ident)
         # Kept so that its click handler lives as long as the page.
-        share_button = ShareButton(ident, game, game_view.show_message)
+        share_button = ShareButton(game_view.show_message)
+        share_button.show(ident, game)
 except LoadError as error:
     window.console.warn('Hexxle could not load: %s' % error)
     show_notice(COULD_NOT_LOAD)

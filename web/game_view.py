@@ -37,8 +37,8 @@ FADING = 'fading'
 
 
 class GameView:
-    def __init__(self, game, ident):
-        self._game = game
+    def __init__(self):
+        self._game = None
         self._message = document.querySelector('#message')
         self._fade_proxy = create_proxy(self._fade_message)
         self._clear_proxy = create_proxy(self._clear_message)
@@ -46,11 +46,19 @@ class GameView:
         self._pending = 0
         self._progress = document.querySelector('#progress')
         self._found = document.querySelector('#found')
+        self._title = document.querySelector('#title')
+
+    def show(self, game, ident):
+        """Show ``game``, the puzzle ``ident``, in place of any other."""
+        self._game = game
         date, label = describe_identifier(ident)
         title = date
         if label:
             title = '%s · %s' % (date, label)
-        document.querySelector('#title').textContent = title
+        self._title.textContent = title
+        # A message about the last puzzle goes at once. Its timers
+        # still run, and ``_pending`` still counts them.
+        self._empty_message()
         self.refresh()
 
     def show_outcome(self, outcome, word):
@@ -85,6 +93,9 @@ class GameView:
         self._pending -= 1
         if self._pending:
             return
+        self._empty_message()
+
+    def _empty_message(self):
         self._message.classList.remove(FADING)
         self._message.removeAttribute('data-outcome')
         self._message.textContent = ''
