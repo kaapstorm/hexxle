@@ -301,3 +301,16 @@ def sharing_says_when_it_could_not_copy(script):
         with open_page(base, init_script=script) as page:
             message = share(page)
     assert message == ('not_copied', '', 'Could not copy')
+
+
+@test
+def puzzles_is_top_left_and_share_top_right():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        puzzles = page.locator('#show-puzzles').bounding_box()
+        heading = page.locator('h1').bounding_box()
+        share_box = page.locator('#share').bounding_box()
+        board = page.locator('svg#board').bounding_box()
+    centre = heading['x'] + heading['width'] / 2
+    assert puzzles['x'] + puzzles['width'] < centre < share_box['x']
+    assert abs(puzzles['y'] - share_box['y']) < 1
+    assert share_box['y'] + share_box['height'] < board['y']

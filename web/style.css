@@ -35,7 +35,7 @@
   /* Vertical space taken by everything above and just below the board
      (heading, title, word, message, progress); the found words may
      scroll below. */
-  --chrome-height: 13.25rem;
+  --chrome-height: 13rem;
   color-scheme: light dark;
 }
 
@@ -79,8 +79,8 @@ main {
   padding: 0 0.5rem;
 }
 
-/* The heading stays centred; the Puzzles button sits at its right so
-   the board below does not move. */
+/* The heading stays centred; the Puzzles button sits at its left and
+   the Share button at its right, so the board below does not move. */
 header {
   position: relative;
   width: 100%;
@@ -117,20 +117,6 @@ h1::before {
   color: var(--muted);
   font-size: 0.95rem;
   line-height: 1.25rem;
-}
-
-/* Progress with the Share button beside it. The height is fixed so
-   that the button, which is taller than the text, moves nothing. */
-#status {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: center;
-  height: 1.75rem;
-}
-
-#status #progress {
-  margin: 0;
 }
 
 /* The word being traced and, beneath it, what became of it. Two lines
@@ -359,9 +345,17 @@ body.complete #message[data-outcome="found"] {
   }
 }
 
-#show-puzzles {
+#show-puzzles,
+#share {
   position: absolute;
   top: 0.6rem;
+}
+
+#show-puzzles {
+  left: 0;
+}
+
+#share {
   right: 0;
 }
 
@@ -490,7 +484,8 @@ body.notice #notice {
 body.notice #board,
 body.notice #title,
 body.notice #readout,
-body.notice #status,
+body.notice #progress,
+body.notice #share,
 body.notice #found {
   display: none;
 }
