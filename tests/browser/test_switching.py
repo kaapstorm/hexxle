@@ -28,8 +28,7 @@ STAYED = 'window.stayed === true'
 
 EXPRESS_URL = '**/puzzles/2026-11-18_express.txt'
 NEWEST_URL = '**/puzzles/2026-11-20.txt'
-COULD_NOT_LOAD = (
-    'Could not load the puzzle. Check your connection and try again.')
+COULD_NOT_LOAD = 'Could not load the puzzle. Try again.'
 
 # A stand-in for the clipboard that keeps everything copied.
 COUNT_CLIPBOARD = """
@@ -210,7 +209,7 @@ def keeps_the_board_when_a_puzzle_cannot_be_loaded(action, allowed, text):
             show_puzzles(page)
             current = page.locator('nav#puzzles a').nth(0).get_attribute(
                 'aria-current')
-    assert shown.startswith(text)
+    assert shown == text
     assert outcome == 'not_loaded'
     assert word == ''
     # However long, the message sits above the board and moves nothing.

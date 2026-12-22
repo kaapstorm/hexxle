@@ -24,8 +24,7 @@ globalThis.fetch = (url, options) => realFetch(
   String(url).replace('2026-11-20.txt', 'gone.txt'), options);
 """
 
-COULD_NOT_LOAD = (
-    'Could not load the puzzle. Check your connection and try again.')
+COULD_NOT_LOAD = 'Could not load the puzzle. Try again.'
 INDEX_URL = '**/puzzles/index.json'
 NEWEST_URL = '**/puzzles/2026-11-20.txt'
 
@@ -153,12 +152,18 @@ def reports_no_puzzles():
 
 @test
 def reports_a_broken_puzzle():
+    warnings = []
+
+    def listen(page):
+        page.on('console', lambda message: warnings.append(message.text))
+
     with site_server(puzzles_dir=BROKEN_PUZZLES) as base:
-        with open_page(base) as page:
+        with open_page(base, prepare=listen) as page:
             notice = page.locator('#notice').text_content()
             tiles = page.locator('g.tile').count()
-    assert notice.startswith('This puzzle is broken')
-    assert 'line 2' in notice
+    # The player is told only that it is broken; the console says how.
+    assert notice == 'This puzzle is broken'
+    assert any('line 2' in warning for warning in warnings)
     assert tiles == 0
 
 

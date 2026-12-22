@@ -45,8 +45,7 @@ PUZZLES = './' + PUZZLES_DIR + '/'
 NO_PUZZLES = 'No puzzles yet'
 NOT_FOUND = 'Puzzle not found'
 BROKEN = 'This puzzle is broken'
-COULD_NOT_LOAD = (
-    'Could not load the puzzle. Check your connection and try again.')
+COULD_NOT_LOAD = 'Could not load the puzzle. Try again.'
 SOMETHING_WRONG = 'Something went wrong.'
 HTTP_NOT_FOUND = 404
 # The kind of message that says a chosen puzzle could not be opened.
@@ -165,7 +164,10 @@ async def load_puzzle(ident):
     try:
         puzzle = parse_puzzle(text)
     except PuzzleError as error:
-        raise Unplayable('%s: %s' % (BROKEN, error))
+        # What is wrong with it is for whoever published it, not the
+        # player, and the message has to fit above the board.
+        window.console.warn('Hexxle puzzle %s: %s' % (ident, error))
+        raise Unplayable(BROKEN)
     saved = store.load(ident)
     loaded = Game(puzzle, saved)
     if saved:
