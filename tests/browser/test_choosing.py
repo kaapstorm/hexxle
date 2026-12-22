@@ -10,6 +10,7 @@ from tests.browser.support import (
     FAILED_RESOURCE,
     SERVER_ERROR,
     open_page,
+    show_puzzles,
     trace,
     wait_until_ready,
 )
@@ -37,17 +38,6 @@ Object.defineProperty(globalThis, 'hexxleStorage', {
   set(value) {},
 });
 """
-
-
-def show_puzzles(page: Page) -> list[str]:
-    """Open the puzzles list and return its links' hrefs."""
-    page.locator('#show-puzzles').click()
-    links = page.locator('nav#puzzles a')
-    links.first.wait_for()
-    return [
-        links.nth(index).get_attribute('href')
-        for index in range(links.count())
-    ]
 
 
 @test

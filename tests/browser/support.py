@@ -114,3 +114,15 @@ def open_page(
         finally:
             browser.close()
     assert errors == [], errors
+
+
+def show_puzzles(page: Page) -> list[str]:
+    """Open the puzzles list and return its links' hrefs."""
+    page.locator('#show-puzzles').click()
+    links = page.locator('nav#puzzles a')
+    links.first.wait_for()
+    return [
+        links.nth(index).get_attribute('href')
+        for index in range(links.count())
+    ]
+
