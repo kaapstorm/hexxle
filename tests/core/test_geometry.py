@@ -3,10 +3,13 @@ import math
 from testsweet import test
 
 from hexxle.core.geometry import (
+    MIRRORED,
+    TURNED_BACK,
     board_box,
     hex_corners,
     mirrored,
     oriented,
+    starting_shift,
     tile_at,
     tile_centre,
     turned,
@@ -21,6 +24,21 @@ T, A = (1, 0), (3, 0)
 
 def close(a, b):
     return abs(a - b) < 1e-9
+
+
+def on_screen(frame, point):
+    (left, top), scale = frame
+    return (left + scale * point[0], top + scale * point[1])
+
+
+def moved(shift, pivot, back, point):
+    """``point`` under the transform ``starting_shift`` describes."""
+    shift_x, shift_y, ratio = shift
+    a, b, c, d = back
+    x = point[0] - pivot[0]
+    y = point[1] - pivot[1]
+    return (pivot[0] + shift_x + ratio * (a * x + b * y),
+            pivot[1] + shift_y + ratio * (c * x + d * y))
 
 
 def step_from_t_to_a(turns, flipped):
@@ -114,3 +132,44 @@ def every_orientation_keeps_letters_and_neighbours():
                 assert sorted(
                     origin[other] for other in shown.neighbours(pos)
                 ) == BOARD.neighbours(origin[pos])
+
+
+@test
+def the_first_tile_is_always_shown_at_the_origin():
+    first = BOARD.positions()[0]
+    for turns in range(6):
+        for flipped in (False, True):
+            _, origin = oriented(BOARD, turns, flipped)
+            assert origin[(0, 0)] == first
+
+
+@test
+def a_turn_back_takes_south_east_to_east():
+    a, b, c, d = TURNED_BACK
+    x, y = tile_centre((1, 1), 2)
+    east_x, east_y = tile_centre((2, 0), 2)
+    assert close(a * x + b * y, east_x)
+    assert close(c * x + d * y, east_y)
+
+
+@test
+def a_move_starts_where_the_board_was():
+    before = ((40.0, 100.0), 1.5)
+    after = ((90.0, 100.0), 0.75)
+    pivot = (120.0, 80.0)
+    for back in (TURNED_BACK, MIRRORED):
+        shift = starting_shift(before, after, pivot, back)
+        a, b, c, d = back
+        for now in ((0.0, 0.0), (86.6, 150.0), (-173.2, 75.0)):
+            was = (a * now[0] + b * now[1], c * now[0] + d * now[1])
+            want = on_screen(before, was)
+            got = on_screen(after, moved(shift, pivot, back, now))
+            assert close(got[0], want[0]) and close(got[1], want[1])
+
+
+@test
+def a_board_that_keeps_its_place_and_size_is_not_shifted():
+    frame = ((40.0, 100.0), 1.5)
+    shift_x, shift_y, ratio = starting_shift(
+        frame, frame, (0.0, 0.0), MIRRORED)
+    assert close(shift_x, 0) and close(shift_y, 0) and close(ratio, 1)

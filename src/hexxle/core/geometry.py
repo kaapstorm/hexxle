@@ -4,6 +4,13 @@ from hexxle.core.board import Board
 
 HIT_RATIO = 0.8
 
+# Where a point of the board as now shown was before a turn, and before
+# a mirroring. Each is ``(a, b, c, d)``, taking ``(x, y)`` to
+# ``(a * x + b * y, c * x + d * y)``; points are in drawing units
+# measured from the board's first tile, which neither moves.
+TURNED_BACK = (0.5, math.sqrt(3) / 2, -math.sqrt(3) / 2, 0.5)
+MIRRORED = (-1, 0, 0, 1)
+
 
 def tile_centre(pos, size):
     column, row = pos
@@ -63,8 +70,9 @@ def oriented(board, turns, flipped):
     The board is turned clockwise by ``turns`` sixths of a turn and
     then, if ``flipped``, mirrored left to right. Returns that board
     and, for each of its positions, the position the tile has in
-    ``board``. Positions are measured from one of the board's tiles, so
-    some may be negative.
+    ``board``. Positions are measured from the board's first tile,
+    which is shown at ``(0, 0)`` in every orientation, so some may be
+    negative.
     """
     positions = board.positions()
     anchor_column, anchor_row = positions[0]
@@ -79,3 +87,27 @@ def oriented(board, turns, flipped):
         tiles[shown] = board.letter(pos)
         origin[shown] = pos
     return Board(tiles), origin
+
+
+def starting_shift(before, after, pivot, back):
+    """How to show a board just placed where it was a moment ago.
+
+    ``before`` and ``after`` are ``((x, y), scale)``: where the
+    drawing's ``(0, 0)`` is on screen, and the screen pixels to a
+    drawing unit, before and after the board was placed. ``back`` is
+    ``TURNED_BACK`` or ``MIRRORED``. Returns ``(shift_x, shift_y,
+    ratio)`` for the transform that applies ``back``, then scales by
+    ``ratio``, both about ``pivot`` (in drawing units), and then shifts.
+    """
+    (before_x, before_y), before_scale = before
+    (after_x, after_y), after_scale = after
+    pivot_x, pivot_y = pivot
+    a, b, c, d = back
+    ratio = before_scale / after_scale
+    # Where the first tile was, in the units of the drawing as it is now.
+    was_x = (before_x - after_x) / after_scale
+    was_y = (before_y - after_y) / after_scale
+    return (
+        was_x - pivot_x + ratio * (a * pivot_x + b * pivot_y),
+        was_y - pivot_y + ratio * (c * pivot_x + d * pivot_y),
+        ratio)
