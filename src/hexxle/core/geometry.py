@@ -1,5 +1,7 @@
 import math
 
+from hexxle.core.board import Board
+
 HIT_RATIO = 0.8
 
 
@@ -37,3 +39,43 @@ def tile_at(board, x, y, size):
         if math.sqrt((x - cx) ** 2 + (y - cy) ** 2) <= radius:
             return pos
     return None
+
+
+def turned(pos):
+    """``pos`` a sixth of a turn clockwise about ``(0, 0)``.
+
+    ``column + row`` must be even, as it is for every tile of a grid
+    that has a tile at ``(0, 0)``.
+    """
+    column, row = pos
+    return ((column - 3 * row) // 2, (column + row) // 2)
+
+
+def mirrored(pos):
+    """``pos`` mirrored left to right about column 0."""
+    column, row = pos
+    return (-column, row)
+
+
+def oriented(board, turns, flipped):
+    """``board`` as shown turned and mirrored, and where its tiles are from.
+
+    The board is turned clockwise by ``turns`` sixths of a turn and
+    then, if ``flipped``, mirrored left to right. Returns that board
+    and, for each of its positions, the position the tile has in
+    ``board``. Positions are measured from one of the board's tiles, so
+    some may be negative.
+    """
+    positions = board.positions()
+    anchor_column, anchor_row = positions[0]
+    tiles = {}
+    origin = {}
+    for pos in positions:
+        shown = (pos[0] - anchor_column, pos[1] - anchor_row)
+        for _ in range(turns):
+            shown = turned(shown)
+        if flipped:
+            shown = mirrored(shown)
+        tiles[shown] = board.letter(pos)
+        origin[shown] = pos
+    return Board(tiles), origin
