@@ -5,6 +5,7 @@ from testsweet import test
 from hexxle.core.geometry import (
     MIRRORED,
     TURNED_BACK,
+    TURNED_FORWARD,
     board_box,
     hex_corners,
     mirrored,
@@ -153,11 +154,19 @@ def a_turn_back_takes_south_east_to_east():
 
 
 @test
+def a_turn_forward_undoes_a_turn_back():
+    a, b, c, d = TURNED_BACK
+    e, f, g, h = TURNED_FORWARD
+    assert close(a * e + b * g, 1) and close(a * f + b * h, 0)
+    assert close(c * e + d * g, 0) and close(c * f + d * h, 1)
+
+
+@test
 def a_move_starts_where_the_board_was():
     before = ((40.0, 100.0), 1.5)
     after = ((90.0, 100.0), 0.75)
     pivot = (120.0, 80.0)
-    for back in (TURNED_BACK, MIRRORED):
+    for back in (TURNED_BACK, TURNED_FORWARD, MIRRORED):
         shift = starting_shift(before, after, pivot, back)
         a, b, c, d = back
         for now in ((0.0, 0.0), (86.6, 150.0), (-173.2, 75.0)):

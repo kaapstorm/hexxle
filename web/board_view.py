@@ -23,6 +23,7 @@ from pyscript.ffi import create_proxy, is_none
 from hexxle.core.geometry import (
     MIRRORED,
     TURNED_BACK,
+    TURNED_FORWARD,
     board_box,
     hex_corners,
     oriented,
@@ -46,14 +47,16 @@ HINT_OFFSET_Y = 0.45
 TRACE_WIDTH_RATIO = 0.3
 # Room around the board so tile edges are not clipped.
 MARGIN = 3
-# For a turn and for a mirroring, three CSS transforms: the one that
-# draws the board as it was, the one that keeps a letter upright
-# meanwhile, and the one both come to rest at. Start and rest are the
+# For a turn either way and for a mirroring, three CSS transforms: the
+# one that draws the board as it was, the one that keeps a letter
+# upright meanwhile, and the one both come to rest at. Start and rest are the
 # same functions, so the browser eases between them one function at a
 # time.
 MOVES = {
     TURNED_BACK: (
         'rotate(-60deg)', 'rotate(60deg)', 'rotate(0deg)'),
+    TURNED_FORWARD: (
+        'rotate(60deg)', 'rotate(-60deg)', 'rotate(0deg)'),
     MIRRORED: (
         'scaleX(-1)', 'scaleX(-1)', 'scaleX(1)'),
 }
@@ -140,7 +143,7 @@ class BoardView:
         self._shown = []
         self._place()
 
-    def rotate(self):
+    def rotate_right(self):
         """Turn the board a sixth of a turn clockwise, as seen."""
         self.end_trace()
         # The board is mirrored after it is turned, which reverses the
@@ -148,6 +151,13 @@ class BoardView:
         # it is turned back by one, which is five turns on.
         self._turns = (self._turns + (5 if self._flipped else 1)) % 6
         self._place(TURNED_BACK)
+
+    def rotate_left(self):
+        """Turn the board a sixth of a turn counter-clockwise, as seen."""
+        self.end_trace()
+        # ``rotate_right`` undone: back by one, or on by one if mirrored.
+        self._turns = (self._turns + (1 if self._flipped else 5)) % 6
+        self._place(TURNED_FORWARD)
 
     def flip(self):
         """Mirror the board left to right, as seen."""
@@ -186,8 +196,9 @@ class BoardView:
     def _place(self, back=None):
         """Fit the board's box and move each tile to where it is shown.
 
-        ``back`` is ``TURNED_BACK`` or ``MIRRORED`` if the board has
-        just been turned or mirrored, which is then seen as a move.
+        ``back`` is ``TURNED_BACK``, ``TURNED_FORWARD`` or ``MIRRORED``
+        if the board has just been turned or mirrored, which is then
+        seen as a move.
         """
         before = self._frame() if back else None
         self._layout, self._origin = oriented(

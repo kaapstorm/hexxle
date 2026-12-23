@@ -32,10 +32,12 @@
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino,
     'URW Palladio L', P052, 'Book Antiqua', Georgia, serif;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Vertical space taken by everything above and just below the board
-     (heading, title, word, message, progress); the found words may
-     scroll below. */
-  --chrome-height: 13rem;
+  /* Vertical space taken by everything around the board (the two rows
+     above it, word, message, the row below and the margins of the
+     found words), with a little to spare, so that a board as tall as
+     the screen allows does not scroll the page. The found words
+     themselves may scroll below. */
+  --chrome-height: 14.5rem;
   /* How long the board takes to turn or to turn over. */
   --turn-time: 0.5s;
   color-scheme: light dark;
@@ -85,27 +87,55 @@ main {
   overflow-x: clip;
 }
 
-/* The heading stays centred. The Puzzles button sits at its left with
-   the Share button below it, and the Rotate and Flip buttons at its
-   right, all laid over the page so the board below does not move. */
-header {
-  position: relative;
+/* Three rows share one column, each starting at its left edge: the
+   heading, with the Rotate and Flip buttons at the right; the Puzzles
+   button and the date line; and, below the board, the Share button and
+   the word count. Each row's height is fixed, so the board does not
+   move when a button appears or a text changes. */
+header,
+#tally {
   width: 100%;
   max-width: 30rem;
-  text-align: center;
+}
+
+#masthead,
+#chooser,
+#tally {
+  display: flex;
+  align-items: center;
+}
+
+#masthead {
+  justify-content: space-between;
+  height: 2.25rem;
+  margin-top: 0.6rem;
+}
+
+#chooser,
+#tally {
+  gap: 0.5rem;
+  height: 1.75rem;
+}
+
+#chooser {
+  margin-top: 0.35rem;
+}
+
+/* A little further from the board than the rows above it are from
+   each other, to balance them. */
+#tally {
+  margin-top: 0.75rem;
 }
 
 h1 {
   display: flex;
   gap: 0.3em;
   align-items: center;
-  justify-content: center;
-  margin: 0.75rem 0 0;
+  margin: 0;
   font-family: var(--serif);
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  /* Fixed, so the board does not move when the text changes. */
   line-height: 1.6875rem;
 }
 
@@ -120,17 +150,17 @@ h1::before {
 
 #title,
 #progress {
-  margin: 0.25rem 0 0;
+  margin: 0;
   color: var(--muted);
   font-size: 0.95rem;
   line-height: 1.25rem;
 }
 
-/* The date line keeps 5.5rem clear on each side, so that it stays
-   centred and clear of the Share button and of the Rotate and Flip
-   buttons. One too long for that is cut short. */
+/* The date line has the rest of its row. One too long for that is cut
+   short. */
 #title {
-  max-width: calc(min(100%, 30rem) - 11rem);
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -307,7 +337,7 @@ h1::before {
   box-sizing: border-box;
   width: 100%;
   max-width: 30rem;
-  margin: 0.75rem 0 1.5rem;
+  margin: 0.75rem 0 1rem;
   padding: 0 0.75rem;
 }
 
@@ -396,20 +426,7 @@ body.complete #message[data-outcome="found"] {
   }
 }
 
-/* A column, so Share is as wide as Puzzles. */
-#menu {
-  position: absolute;
-  top: 0.6rem;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
 #orient {
-  position: absolute;
-  top: 0.6rem;
-  right: 0;
   display: flex;
   gap: 0.35rem;
 }
@@ -438,6 +455,11 @@ body.complete #message[data-outcome="found"] {
   color: var(--ink);
   font: inherit;
   font-size: 0.85rem;
+}
+
+#show-puzzles,
+#share {
+  flex: none;
 }
 
 /* Square, and a little taller than Puzzles: the buttons pressed most.
@@ -471,10 +493,11 @@ body.complete #message[data-outcome="found"] {
   outline-offset: 2px;
 }
 
-/* Laid over the board rather than pushing it down. */
+/* Laid over the board rather than pushing it down; it opens just below
+   the Puzzles button's row. */
 #puzzles {
   position: absolute;
-  top: 2.75rem;
+  top: 5.2rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1;
@@ -568,8 +591,7 @@ body.notice #notice {
 body.notice #board,
 body.notice #title,
 body.notice #readout,
-body.notice #progress,
-body.notice #share,
+body.notice #tally,
 body.notice #orient,
 body.notice #found {
   display: none;
