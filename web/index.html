@@ -18,6 +18,21 @@
                 aria-controls="puzzles" hidden>Puzzles</button>
         <button id="share" type="button" hidden>Share</button>
       </div>
+      <div id="orient" hidden>
+        <button id="rotate" type="button" aria-label="Rotate clockwise">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 12a7 7 0 1 1-2-4.95"></path>
+            <path d="M17 3.5v3.55h-3.55"></path>
+          </svg>
+        </button>
+        <button id="flip" type="button" aria-label="Flip horizontally">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v18" stroke-dasharray="2 3"></path>
+            <path d="M8.5 6v12h-6z"></path>
+            <path class="solid" d="M15.5 6v12h6z"></path>
+          </svg>
+        </button>
+      </div>
     </header>
     <nav id="puzzles" aria-label="Puzzles" hidden></nav>
     <p id="notice" role="status"></p>

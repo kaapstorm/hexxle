@@ -5,12 +5,23 @@ into ``Trace`` calls, reflects the trace in the page (the word itself
 through a ``Readout``) and shows the hint
 numbers and dimming a ``Game`` reports for each tile. A pointer move
 is the hot path, so it touches the DOM only when the trace changes.
+
+The board can be shown turned and mirrored. Only this module knows:
+the tiles are drawn once, each about its own centre, and turning or
+mirroring moves them to where ``oriented`` says they are shown. The
+trace, the hints and ``data-pos`` keep the puzzle's own positions.
 """
 
 from pyscript import document
 from pyscript.ffi import create_proxy, is_none
 
-from hexxle.core.geometry import board_box, hex_corners, tile_at, tile_centre
+from hexxle.core.geometry import (
+    board_box,
+    hex_corners,
+    oriented,
+    tile_at,
+    tile_centre,
+)
 from hexxle.core.trace import Trace
 
 # SVG units per tile (hexagon circumradius); the viewBox scales them.
@@ -43,6 +54,12 @@ class BoardView:
         self._readout = readout
         self._svg = document.querySelector('svg#board')
         self._board = None
+        # Sixths of a turn clockwise, and whether then mirrored.
+        self._turns = 0
+        self._flipped = False
+        # The board as shown, and each of its positions' own position.
+        self._layout = None
+        self._origin = {}
         self._trace = None
         self._line = None
         self._tiles = {}
@@ -82,24 +99,71 @@ class BoardView:
         """Draw ``board`` in place of any other, ending a trace under way."""
         self.end_trace()
         self._board = board
+        self._turns = 0
+        self._flipped = False
         self._trace = Trace(board)
         self._draw()
         self._line = self._svg.querySelector('#trace-line')
         self._tiles = {}
-        self._points = {}
         self._hints = {}
         for pos in board.positions():
             group = self._svg.querySelector(
                 'g.tile[data-pos="%s"]' % _pos_key(pos))
             self._tiles[pos] = group
-            self._points[pos] = _point(*tile_centre(pos, TILE_SIZE))
             self._hints[pos] = (
                 group.querySelector('text.hint-starts'),
                 group.querySelector('text.hint-uses'))
         self._shown = []
+        self._place()
+
+    def rotate(self):
+        """Turn the board a sixth of a turn clockwise, as seen."""
+        self.end_trace()
+        # The board is mirrored after it is turned, which reverses the
+        # turn as seen: a mirrored board goes clockwise on screen when
+        # it is turned back by one, which is five turns on.
+        self._turns = (self._turns + (5 if self._flipped else 1)) % 6
+        self._place()
+
+    def flip(self):
+        """Mirror the board left to right, as seen."""
+        self.end_trace()
+        self._flipped = not self._flipped
+        self._place()
 
     def _draw(self):
-        min_x, min_y, width, height = board_box(self._board, TILE_SIZE)
+        """Draw every tile about its own centre; ``_place`` places them."""
+        parts = []
+        corners = ' '.join(
+            _point(x, y)
+            for x, y in hex_corners(0, 0, TILE_SIZE * DRAWN_RATIO))
+        hint_x = TILE_SIZE * HINT_OFFSET_X
+        hint_y = TILE_SIZE * HINT_OFFSET_Y
+        for pos in self._board.positions():
+            parts.append(
+                '<g class="tile" data-pos="%s">'
+                '<polygon points="%s"></polygon>'
+                '<text class="letter" x="0" y="0" font-size="%.1f">'
+                '%s</text>'
+                '<text class="hint-starts" x="%.1f" y="%.1f" '
+                'font-size="%.1f"></text>'
+                '<text class="hint-uses" x="%.1f" y="%.1f" '
+                'font-size="%.1f"></text>'
+                '</g>' % (
+                    _pos_key(pos), corners,
+                    TILE_SIZE * LETTER_RATIO, self._board.letter(pos),
+                    -hint_x, -hint_y, TILE_SIZE * HINT_RATIO,
+                    hint_x, hint_y, TILE_SIZE * HINT_RATIO))
+        parts.append(
+            '<polyline id="trace-line" points="" stroke-width="%.1f">'
+            '</polyline>' % (TILE_SIZE * TRACE_WIDTH_RATIO))
+        self._svg.innerHTML = ''.join(parts)
+
+    def _place(self):
+        """Fit the board's box and move each tile to where it is shown."""
+        self._layout, self._origin = oriented(
+            self._board, self._turns, self._flipped)
+        min_x, min_y, width, height = board_box(self._layout, TILE_SIZE)
         min_x -= MARGIN
         min_y -= MARGIN
         width += 2 * MARGIN
@@ -107,33 +171,12 @@ class BoardView:
         self._svg.setAttribute(
             'viewBox', '%.1f %.1f %.1f %.1f' % (min_x, min_y, width, height))
         self._svg.style.setProperty('--aspect', '%.4f' % (width / height))
-
-        parts = []
-        drawn = TILE_SIZE * DRAWN_RATIO
-        hint_x = TILE_SIZE * HINT_OFFSET_X
-        hint_y = TILE_SIZE * HINT_OFFSET_Y
-        for pos in self._board.positions():
-            cx, cy = tile_centre(pos, TILE_SIZE)
-            corners = ' '.join(
-                _point(x, y) for x, y in hex_corners(cx, cy, drawn))
-            parts.append(
-                '<g class="tile" data-pos="%s">'
-                '<polygon points="%s"></polygon>'
-                '<text class="letter" x="%.1f" y="%.1f" font-size="%.1f">'
-                '%s</text>'
-                '<text class="hint-starts" x="%.1f" y="%.1f" '
-                'font-size="%.1f"></text>'
-                '<text class="hint-uses" x="%.1f" y="%.1f" '
-                'font-size="%.1f"></text>'
-                '</g>' % (
-                    _pos_key(pos), corners, cx, cy,
-                    TILE_SIZE * LETTER_RATIO, self._board.letter(pos),
-                    cx - hint_x, cy - hint_y, TILE_SIZE * HINT_RATIO,
-                    cx + hint_x, cy + hint_y, TILE_SIZE * HINT_RATIO))
-        parts.append(
-            '<polyline id="trace-line" points="" stroke-width="%.1f">'
-            '</polyline>' % (TILE_SIZE * TRACE_WIDTH_RATIO))
-        self._svg.innerHTML = ''.join(parts)
+        self._points = {}
+        for shown, pos in self._origin.items():
+            point = _point(*tile_centre(shown, TILE_SIZE))
+            self._points[pos] = point
+            self._tiles[pos].setAttribute(
+                'transform', 'translate(%s)' % point)
 
     def show_hints(self, game):
         """Show each tile's hint numbers and dim tiles no word needs."""
@@ -176,8 +219,11 @@ class BoardView:
         a, b, c, d, e, f = self._to_svg
         x = a * screen_x + c * screen_y + e
         y = b * screen_x + d * screen_y + f
-        pos = tile_at(self._board, x, y, TILE_SIZE)
-        if pos is None or pos == self._trace.path[-1]:
+        shown = tile_at(self._layout, x, y, TILE_SIZE)
+        if shown is None:
+            return
+        pos = self._origin[shown]
+        if pos == self._trace.path[-1]:
             return
         if self._trace.move_to(pos):
             self._show()

@@ -354,14 +354,16 @@ def share_is_below_puzzles_and_as_wide():
 
 
 @test
-def a_long_date_line_stops_short_of_share():
+def a_long_date_line_stops_short_of_the_buttons():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(f'{base}?p=2026-11-18_express') as page:
             page.set_viewport_size(NARROW)
             share_box = page.locator('#share').bounding_box()
             title = page.locator('#title').bounding_box()
+            orient = page.locator('#orient').bounding_box()
             lines = page.locator('#title').evaluate(
                 'el => el.getBoundingClientRect().height'
                 ' / parseFloat(getComputedStyle(el).lineHeight)')
     assert share_box['x'] + share_box['width'] <= title['x']
+    assert title['x'] + title['width'] <= orient['x']
     assert lines < 1.5

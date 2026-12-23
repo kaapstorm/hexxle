@@ -350,6 +350,7 @@ def back_to_an_unknown_puzzle_shows_the_notice():
             notice = page.locator('#notice').text_content()
             board_hidden = page.locator('svg#board').is_hidden()
             share_hidden = page.locator('#share').is_hidden()
+            orient_hidden = page.locator('#orient').is_hidden()
             show_puzzles(page)
             marked = page.locator('nav#puzzles a[aria-current]').count()
             page.go_forward()
@@ -357,13 +358,16 @@ def back_to_an_unknown_puzzle_shows_the_notice():
             page.locator('body:not(.notice)').wait_for()
             board_visible = page.locator('svg#board').is_visible()
             share_visible = page.locator('#share').is_visible()
+            orient_visible = page.locator('#orient').is_visible()
             stayed = page.evaluate(STAYED)
     assert notice == 'Puzzle not found'
     assert board_hidden
     assert share_hidden
+    assert orient_hidden
     assert marked == 0
     assert board_visible
     assert share_visible
+    assert orient_visible
     assert stayed
 
 

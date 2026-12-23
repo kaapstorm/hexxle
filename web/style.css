@@ -79,9 +79,9 @@ main {
   padding: 0 0.5rem;
 }
 
-/* The heading stays centred; the Puzzles button sits at its left with
-   the Share button below it, laid over the page so the board below
-   does not move. */
+/* The heading stays centred. The Puzzles button sits at its left with
+   the Share button below it, and the Rotate and Flip buttons at its
+   right, all laid over the page so the board below does not move. */
 header {
   position: relative;
   width: 100%;
@@ -120,9 +120,9 @@ h1::before {
   line-height: 1.25rem;
 }
 
-/* The date line keeps clear of the Share button beside it, and of as
-   much on the right so that it stays centred. One too long for that is
-   cut short. */
+/* The date line keeps 5.5rem clear on each side, so that it stays
+   centred and clear of the Share button and of the Rotate and Flip
+   buttons. One too long for that is cut short. */
 #title {
   max-width: calc(min(100%, 30rem) - 11rem);
   overflow: hidden;
@@ -192,7 +192,8 @@ h1::before {
 }
 
 /* Fill the width, but never so tall that the board leaves the screen.
-   --aspect (width / height) is set on the element when it is drawn. */
+   --aspect (width / height) is set on the element when it is drawn,
+   turned or mirrored. */
 #board {
   display: block;
   width: min(100%, calc((100vh - var(--chrome-height)) * var(--aspect, 1)));
@@ -368,8 +369,31 @@ body.complete #message[data-outcome="found"] {
   gap: 0.25rem;
 }
 
+#orient {
+  position: absolute;
+  top: 0.6rem;
+  right: 0;
+  display: flex;
+  gap: 0.35rem;
+}
+
+#orient svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#orient .solid {
+  fill: currentColor;
+}
+
 #show-puzzles,
-#share {
+#share,
+#orient button {
   padding: 0.2rem 0.65rem;
   border: 1.5px solid var(--glaze);
   border-radius: 0.35rem;
@@ -379,18 +403,32 @@ body.complete #message[data-outcome="found"] {
   font-size: 0.85rem;
 }
 
+/* Square, and a little taller than Puzzles: the buttons pressed most.
+   Rotate is tapped several times running, which must not zoom the page. */
+#orient button {
+  touch-action: manipulation;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+}
+
 #show-puzzles[aria-expanded="true"] {
   background: var(--glaze);
   color: var(--glaze-letter);
 }
 
 #show-puzzles[hidden],
-#share[hidden] {
+#share[hidden],
+#orient[hidden] {
   display: none;
 }
 
 #show-puzzles:focus-visible,
 #share:focus-visible,
+#orient button:focus-visible,
 #puzzles a:focus-visible {
   outline: 2px solid var(--celadon-edge);
   outline-offset: 2px;
@@ -495,6 +533,7 @@ body.notice #title,
 body.notice #readout,
 body.notice #progress,
 body.notice #share,
+body.notice #orient,
 body.notice #found {
   display: none;
 }
