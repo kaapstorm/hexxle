@@ -5,12 +5,31 @@ into ``Trace`` calls, reflects the trace in the page (the word itself
 through a ``Readout``) and shows the hint
 numbers and dimming a ``Game`` reports for each tile. A pointer move
 is the hot path, so it touches the DOM only when the trace changes.
+
+The board can be shown turned and mirrored. Only this module knows:
+the tiles are drawn once, each about its own centre, and turning or
+mirroring moves them to where ``oriented`` says they are shown. The
+trace, the hints and ``data-pos`` keep the puzzle's own positions.
+
+A turn or a mirroring is seen as a move. The tiles are placed at once;
+the group that holds them is then drawn where the board was a moment
+ago, and the browser eases it to rest (see ``style.css``). While it
+moves, the tiles are not where they are drawn, so no trace can begin.
 """
 
-from pyscript import document
+from pyscript import document, window
 from pyscript.ffi import create_proxy, is_none
 
-from hexxle.core.geometry import board_box, hex_corners, tile_at, tile_centre
+from hexxle.core.geometry import (
+    MIRRORED,
+    TURNED_BACK,
+    board_box,
+    hex_corners,
+    oriented,
+    starting_shift,
+    tile_at,
+    tile_centre,
+)
 from hexxle.core.trace import Trace
 
 # SVG units per tile (hexagon circumradius); the viewBox scales them.
@@ -27,6 +46,16 @@ HINT_OFFSET_Y = 0.45
 TRACE_WIDTH_RATIO = 0.3
 # Room around the board so tile edges are not clipped.
 MARGIN = 3
+# For a turn and for a mirroring: the CSS transform that draws the board
+# as it was, the one that keeps a letter upright meanwhile, and the two
+# at rest. Start and rest are the same functions, so the browser eases
+# between them one function at a time.
+MOVES = {
+    TURNED_BACK: (
+        'rotate(-60deg)', 'rotate(60deg)', 'rotate(0deg)'),
+    MIRRORED: (
+        'scaleX(-1)', 'scaleX(-1)', 'scaleX(1)'),
+}
 
 
 def _pos_key(pos):
@@ -43,6 +72,16 @@ class BoardView:
         self._readout = readout
         self._svg = document.querySelector('svg#board')
         self._board = None
+        # Sixths of a turn clockwise, and whether then mirrored.
+        self._turns = 0
+        self._flipped = False
+        # The board as shown, and each of its positions' own position.
+        self._layout = None
+        self._origin = {}
+        # The viewBox: ``(min_x, min_y, width, height)``.
+        self._box = None
+        # Holds the tiles and the trace line; moved as one piece.
+        self._group = None
         self._trace = None
         self._line = None
         self._tiles = {}
@@ -82,58 +121,121 @@ class BoardView:
         """Draw ``board`` in place of any other, ending a trace under way."""
         self.end_trace()
         self._board = board
+        self._turns = 0
+        self._flipped = False
         self._trace = Trace(board)
         self._draw()
+        self._svg.style.removeProperty('--upright')
+        self._group = self._svg.querySelector('#tiles')
         self._line = self._svg.querySelector('#trace-line')
         self._tiles = {}
-        self._points = {}
         self._hints = {}
         for pos in board.positions():
             group = self._svg.querySelector(
                 'g.tile[data-pos="%s"]' % _pos_key(pos))
             self._tiles[pos] = group
-            self._points[pos] = _point(*tile_centre(pos, TILE_SIZE))
             self._hints[pos] = (
                 group.querySelector('text.hint-starts'),
                 group.querySelector('text.hint-uses'))
         self._shown = []
+        self._place()
+
+    def rotate(self):
+        """Turn the board a sixth of a turn clockwise, as seen."""
+        self.end_trace()
+        # The board is mirrored after it is turned, which reverses the
+        # turn as seen: a mirrored board goes clockwise on screen when
+        # it is turned back by one, which is five turns on.
+        self._turns = (self._turns + (5 if self._flipped else 1)) % 6
+        self._place(TURNED_BACK)
+
+    def flip(self):
+        """Mirror the board left to right, as seen."""
+        self.end_trace()
+        self._flipped = not self._flipped
+        self._place(MIRRORED)
 
     def _draw(self):
-        min_x, min_y, width, height = board_box(self._board, TILE_SIZE)
-        min_x -= MARGIN
-        min_y -= MARGIN
-        width += 2 * MARGIN
-        height += 2 * MARGIN
-        self._svg.setAttribute(
-            'viewBox', '%.1f %.1f %.1f %.1f' % (min_x, min_y, width, height))
-        self._svg.style.setProperty('--aspect', '%.4f' % (width / height))
-
-        parts = []
-        drawn = TILE_SIZE * DRAWN_RATIO
+        """Draw every tile about its own centre; ``_place`` places them."""
+        parts = ['<g id="tiles">']
+        corners = ' '.join(
+            _point(x, y)
+            for x, y in hex_corners(0, 0, TILE_SIZE * DRAWN_RATIO))
         hint_x = TILE_SIZE * HINT_OFFSET_X
         hint_y = TILE_SIZE * HINT_OFFSET_Y
         for pos in self._board.positions():
-            cx, cy = tile_centre(pos, TILE_SIZE)
-            corners = ' '.join(
-                _point(x, y) for x, y in hex_corners(cx, cy, drawn))
             parts.append(
                 '<g class="tile" data-pos="%s">'
                 '<polygon points="%s"></polygon>'
-                '<text class="letter" x="%.1f" y="%.1f" font-size="%.1f">'
+                '<text class="letter" x="0" y="0" font-size="%.1f">'
                 '%s</text>'
                 '<text class="hint-starts" x="%.1f" y="%.1f" '
                 'font-size="%.1f"></text>'
                 '<text class="hint-uses" x="%.1f" y="%.1f" '
                 'font-size="%.1f"></text>'
                 '</g>' % (
-                    _pos_key(pos), corners, cx, cy,
+                    _pos_key(pos), corners,
                     TILE_SIZE * LETTER_RATIO, self._board.letter(pos),
-                    cx - hint_x, cy - hint_y, TILE_SIZE * HINT_RATIO,
-                    cx + hint_x, cy + hint_y, TILE_SIZE * HINT_RATIO))
+                    -hint_x, -hint_y, TILE_SIZE * HINT_RATIO,
+                    hint_x, hint_y, TILE_SIZE * HINT_RATIO))
         parts.append(
             '<polyline id="trace-line" points="" stroke-width="%.1f">'
-            '</polyline>' % (TILE_SIZE * TRACE_WIDTH_RATIO))
+            '</polyline></g>' % (TILE_SIZE * TRACE_WIDTH_RATIO))
         self._svg.innerHTML = ''.join(parts)
+
+    def _place(self, back=None):
+        """Fit the board's box and move each tile to where it is shown.
+
+        ``back`` is ``TURNED_BACK`` or ``MIRRORED`` if the board has
+        just been turned or mirrored, which is then seen as a move.
+        """
+        before = self._frame() if back else None
+        self._layout, self._origin = oriented(
+            self._board, self._turns, self._flipped)
+        min_x, min_y, width, height = board_box(self._layout, TILE_SIZE)
+        min_x -= MARGIN
+        min_y -= MARGIN
+        width += 2 * MARGIN
+        height += 2 * MARGIN
+        self._box = (min_x, min_y, width, height)
+        self._svg.setAttribute(
+            'viewBox', '%.1f %.1f %.1f %.1f' % self._box)
+        self._svg.style.setProperty('--aspect', '%.4f' % (width / height))
+        self._points = {}
+        for shown, pos in self._origin.items():
+            point = _point(*tile_centre(shown, TILE_SIZE))
+            self._points[pos] = point
+            self._tiles[pos].setAttribute(
+                'transform', 'translate(%s)' % point)
+        if back:
+            self._move(before, self._frame(), back)
+
+    def _frame(self):
+        """Where the drawing's ``(0, 0)`` is on screen, and its scale."""
+        min_x, min_y, width, _ = self._box
+        rect = self._svg.getBoundingClientRect()
+        scale = rect.width / width
+        return ((rect.left - scale * min_x, rect.top - scale * min_y), scale)
+
+    def _move(self, before, after, back):
+        """Draw the board where it was at ``before`` and let it go."""
+        min_x, min_y, width, height = self._box
+        pivot = (min_x + width / 2, min_y + height / 2)
+        shift_x, shift_y, ratio = starting_shift(before, after, pivot, back)
+        as_it_was, upright, rest = MOVES[back]
+        style = self._group.style
+        style.transformOrigin = '%.2fpx %.2fpx' % pivot
+        self._svg.classList.add('placing')
+        self._svg.classList.toggle('flipping', back == MIRRORED)
+        style.transform = 'translate(%.2fpx, %.2fpx) scale(%.5f) %s' % (
+            shift_x, shift_y, ratio, as_it_was)
+        self._svg.style.setProperty('--upright', upright)
+        # Reading a computed style makes the browser take the start in;
+        # without it, there would be nothing to ease from.
+        window.getComputedStyle(self._group).transform
+        self._svg.classList.remove('placing')
+        style.transform = 'translate(0px, 0px) scale(1) %s' % rest
+        self._svg.style.setProperty('--upright', rest)
 
     def show_hints(self, game):
         """Show each tile's hint numbers and dim tiles no word needs."""
@@ -148,6 +250,11 @@ class BoardView:
         if self._pointer is not None:
             return
         if not event.isPrimary or event.button != 0:
+            return
+        # A moving board's tiles are not where they are drawn. Only the
+        # group is asked: the letters move in step with it, and a
+        # finished board's glaze sweep stays in effect on its tiles.
+        if self._group.getAnimations().length:
             return
         group = event.target.closest('g.tile')
         if is_none(group):
@@ -176,8 +283,11 @@ class BoardView:
         a, b, c, d, e, f = self._to_svg
         x = a * screen_x + c * screen_y + e
         y = b * screen_x + d * screen_y + f
-        pos = tile_at(self._board, x, y, TILE_SIZE)
-        if pos is None or pos == self._trace.path[-1]:
+        shown = tile_at(self._layout, x, y, TILE_SIZE)
+        if shown is None:
+            return
+        pos = self._origin[shown]
+        if pos == self._trace.path[-1]:
             return
         if self._trace.move_to(pos):
             self._show()

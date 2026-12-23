@@ -20,6 +20,8 @@ from tests.fixture_paths import PUZZLES
 STORAGE_KEY = 'hexxle:2026-11-20'
 # How long a message shows before it fades: MESSAGE_MS in readout.py.
 MESSAGE_MS = 2800
+# A small phone.
+NARROW = {'width': 320, 'height': 640}
 
 # Stand-ins for the clipboard, which records what is copied, refuses, or
 # is missing as it is on a page that is not https or localhost.
@@ -337,13 +339,31 @@ def a_word_too_wide_for_the_screen_stays_on_its_line():
 
 
 @test
-def puzzles_is_top_left_and_share_top_right():
+def share_is_below_puzzles_and_as_wide():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         puzzles = page.locator('#show-puzzles').bounding_box()
-        heading = page.locator('h1').bounding_box()
         share_box = page.locator('#share').bounding_box()
-        board = page.locator('svg#board').bounding_box()
+        heading = page.locator('h1').bounding_box()
+        word = page.locator('#word').bounding_box()
     centre = heading['x'] + heading['width'] / 2
-    assert puzzles['x'] + puzzles['width'] < centre < share_box['x']
-    assert abs(puzzles['y'] - share_box['y']) < 1
-    assert share_box['y'] + share_box['height'] < board['y']
+    assert abs(puzzles['x'] - share_box['x']) < 1
+    assert abs(puzzles['width'] - share_box['width']) < 1
+    assert share_box['x'] + share_box['width'] < centre
+    assert puzzles['y'] + puzzles['height'] <= share_box['y']
+    assert share_box['y'] + share_box['height'] <= word['y']
+
+
+@test
+def a_long_date_line_stops_short_of_the_buttons():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(f'{base}?p=2026-11-18_express') as page:
+            page.set_viewport_size(NARROW)
+            share_box = page.locator('#share').bounding_box()
+            title = page.locator('#title').bounding_box()
+            orient = page.locator('#orient').bounding_box()
+            lines = page.locator('#title').evaluate(
+                'el => el.getBoundingClientRect().height'
+                ' / parseFloat(getComputedStyle(el).lineHeight)')
+    assert share_box['x'] + share_box['width'] <= title['x']
+    assert title['x'] + title['width'] <= orient['x']
+    assert lines < 1.5

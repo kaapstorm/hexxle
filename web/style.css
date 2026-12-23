@@ -8,7 +8,7 @@
    The boxes above the board have fixed line heights, so the board does
    not move when their text changes. Tracing restyles tiles only by
    class, with no transitions or filters, so a pointer move costs no more
-   to paint. */
+   to paint. The one transition on the board is of its turning. */
 
 :root {
   --plaster: #e7ebf0;
@@ -36,6 +36,8 @@
      (heading, title, word, message, progress); the found words may
      scroll below. */
   --chrome-height: 13rem;
+  /* How long the board takes to turn or to turn over. */
+  --turn-time: 0.5s;
   color-scheme: light dark;
 }
 
@@ -77,10 +79,13 @@ main {
   flex-direction: column;
   align-items: center;
   padding: 0 0.5rem;
+  /* A turning board leaves its box; it must not scroll the page. */
+  overflow-x: clip;
 }
 
-/* The heading stays centred; the Puzzles button sits at its left and
-   the Share button at its right, so the board below does not move. */
+/* The heading stays centred. The Puzzles button sits at its left with
+   the Share button below it, and the Rotate and Flip buttons at its
+   right, all laid over the page so the board below does not move. */
 header {
   position: relative;
   width: 100%;
@@ -117,6 +122,16 @@ h1::before {
   color: var(--muted);
   font-size: 0.95rem;
   line-height: 1.25rem;
+}
+
+/* The date line keeps 5.5rem clear on each side, so that it stays
+   centred and clear of the Share button and of the Rotate and Flip
+   buttons. One too long for that is cut short. */
+#title {
+  max-width: calc(min(100%, 30rem) - 11rem);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* The word being traced and, beneath it, what became of it. Two lines
@@ -181,12 +196,14 @@ h1::before {
 }
 
 /* Fill the width, but never so tall that the board leaves the screen.
-   --aspect (width / height) is set on the element when it is drawn. */
+   --aspect (width / height) is set on the element when it is drawn,
+   turned or mirrored. */
 #board {
   display: block;
   width: min(100%, calc((100vh - var(--chrome-height)) * var(--aspect, 1)));
   width: min(100%, calc((100dvh - var(--chrome-height)) * var(--aspect, 1)));
   height: auto;
+  overflow: visible;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -206,6 +223,35 @@ h1::before {
   text-anchor: middle;
   dominant-baseline: central;
   pointer-events: none;
+}
+
+/* Turning and turning over. The tiles are placed where they now belong
+   at once; the group that holds them is given a transform that draws
+   the board where it was, and is then let go. --upright undoes that
+   transform for each letter and number about its own tile's centre, so
+   they stay upright and are never mirrored. .placing is on the board
+   while the starting transform is set, so that it is not eased into. */
+#board text {
+  transform: var(--upright, none);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #tiles,
+  #board text {
+    transition: transform var(--turn-time) ease-in-out;
+  }
+
+  /* A board turning over is edge-on halfway, and that is when its
+     letters are turned to face the front: all at once, not eased, or
+     they would be narrowed twice over. */
+  #board.flipping text {
+    transition-timing-function: steps(2, jump-none);
+  }
+
+  #board.placing #tiles,
+  #board.placing text {
+    transition: none;
+  }
 }
 
 #board .letter {
@@ -347,18 +393,41 @@ body.complete #message[data-outcome="found"] {
   }
 }
 
-#show-puzzles {
+/* A column, so Share is as wide as Puzzles. */
+#menu {
+  position: absolute;
+  top: 0.6rem;
   left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
-#share {
+#orient {
+  position: absolute;
+  top: 0.6rem;
   right: 0;
+  display: flex;
+  gap: 0.35rem;
+}
+
+#orient svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#orient .solid {
+  fill: currentColor;
 }
 
 #show-puzzles,
-#share {
-  position: absolute;
-  top: 0.6rem;
+#share,
+#orient button {
   padding: 0.2rem 0.65rem;
   border: 1.5px solid var(--glaze);
   border-radius: 0.35rem;
@@ -368,18 +437,32 @@ body.complete #message[data-outcome="found"] {
   font-size: 0.85rem;
 }
 
+/* Square, and a little taller than Puzzles: the buttons pressed most.
+   Rotate is tapped several times running, which must not zoom the page. */
+#orient button {
+  touch-action: manipulation;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+}
+
 #show-puzzles[aria-expanded="true"] {
   background: var(--glaze);
   color: var(--glaze-letter);
 }
 
 #show-puzzles[hidden],
-#share[hidden] {
+#share[hidden],
+#orient[hidden] {
   display: none;
 }
 
 #show-puzzles:focus-visible,
 #share:focus-visible,
+#orient button:focus-visible,
 #puzzles a:focus-visible {
   outline: 2px solid var(--celadon-edge);
   outline-offset: 2px;
@@ -484,6 +567,7 @@ body.notice #title,
 body.notice #readout,
 body.notice #progress,
 body.notice #share,
+body.notice #orient,
 body.notice #found {
   display: none;
 }

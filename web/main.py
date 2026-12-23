@@ -37,6 +37,7 @@ from hexxle.core.index import (
     parse_index,
 )
 from hexxle.core.puzzle import parse_puzzle
+from orient_buttons import OrientButtons
 from puzzle_list import PuzzleList
 from readout import Readout
 from share import ShareButton
@@ -71,13 +72,14 @@ game = None
 latest = 0
 # Built once there is an index, whether or not a puzzle can be shown.
 puzzle_list = None
-# Built when the first puzzle is shown. All five are kept for the life
+# Built when the first puzzle is shown. All six are kept for the life
 # of the page, since those that listen for events start doing so when
 # built.
 readout = None
 board_view = None
 game_view = None
 share_button = None
+orient_buttons = None
 
 
 def on_submit(word):
@@ -180,17 +182,20 @@ async def load_puzzle(ident):
 def show_puzzle(ident, puzzle, loaded):
     """Put the puzzle ``ident`` on screen in place of whatever is there."""
     global current, game, readout, board_view, game_view, share_button
+    global orient_buttons
     if board_view is None:
         readout = Readout()
         board_view = BoardView(on_submit, readout)
         game_view = GameView(readout)
         share_button = ShareButton(readout.show_message)
+        orient_buttons = OrientButtons(board_view.rotate, board_view.flip)
     current = ident
     game = loaded
     board_view.show(puzzle.board)
     board_view.show_hints(loaded)
     game_view.show(loaded, ident)
     share_button.show(ident, loaded)
+    orient_buttons.show()
     puzzle_list.set_current(ident)
     document.body.classList.remove('notice')
 

@@ -1,6 +1,15 @@
 import math
 
+from hexxle.core.board import Board
+
 HIT_RATIO = 0.8
+
+# Where a point of the board as now shown was before a turn, and before
+# a mirroring. Each is ``(a, b, c, d)``, taking ``(x, y)`` to
+# ``(a * x + b * y, c * x + d * y)``; points are in drawing units
+# measured from the board's first tile, which neither moves.
+TURNED_BACK = (0.5, math.sqrt(3) / 2, -math.sqrt(3) / 2, 0.5)
+MIRRORED = (-1, 0, 0, 1)
 
 
 def tile_centre(pos, size):
@@ -37,3 +46,68 @@ def tile_at(board, x, y, size):
         if math.sqrt((x - cx) ** 2 + (y - cy) ** 2) <= radius:
             return pos
     return None
+
+
+def turned(pos):
+    """``pos`` a sixth of a turn clockwise about ``(0, 0)``.
+
+    ``column + row`` must be even, as it is for every tile of a grid
+    that has a tile at ``(0, 0)``.
+    """
+    column, row = pos
+    return ((column - 3 * row) // 2, (column + row) // 2)
+
+
+def mirrored(pos):
+    """``pos`` mirrored left to right about column 0."""
+    column, row = pos
+    return (-column, row)
+
+
+def oriented(board, turns, flipped):
+    """``board`` as shown turned and mirrored, and where its tiles are from.
+
+    The board is turned clockwise by ``turns`` sixths of a turn and
+    then, if ``flipped``, mirrored left to right. Returns that board
+    and, for each of its positions, the position the tile has in
+    ``board``. Positions are measured from the board's first tile,
+    which is shown at ``(0, 0)`` in every orientation, so some may be
+    negative.
+    """
+    positions = board.positions()
+    anchor_column, anchor_row = positions[0]
+    tiles = {}
+    origin = {}
+    for pos in positions:
+        shown = (pos[0] - anchor_column, pos[1] - anchor_row)
+        for _ in range(turns):
+            shown = turned(shown)
+        if flipped:
+            shown = mirrored(shown)
+        tiles[shown] = board.letter(pos)
+        origin[shown] = pos
+    return Board(tiles), origin
+
+
+def starting_shift(before, after, pivot, back):
+    """How to show a board just placed where it was a moment ago.
+
+    ``before`` and ``after`` are ``((x, y), scale)``: where the
+    drawing's ``(0, 0)`` is on screen, and the screen pixels to a
+    drawing unit, before and after the board was placed. ``back`` is
+    ``TURNED_BACK`` or ``MIRRORED``. Returns ``(shift_x, shift_y,
+    ratio)`` for the transform that applies ``back``, then scales by
+    ``ratio``, both about ``pivot`` (in drawing units), and then shifts.
+    """
+    (before_x, before_y), before_scale = before
+    (after_x, after_y), after_scale = after
+    pivot_x, pivot_y = pivot
+    a, b, c, d = back
+    ratio = before_scale / after_scale
+    # Where the first tile was, in the units of the drawing as it is now.
+    was_x = (before_x - after_x) / after_scale
+    was_y = (before_y - after_y) / after_scale
+    return (
+        was_x - pivot_x + ratio * (a * pivot_x + b * pivot_y),
+        was_y - pivot_y + ratio * (c * pivot_x + d * pivot_y),
+        ratio)
