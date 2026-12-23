@@ -100,6 +100,15 @@ def the_button_toggles_the_puzzles_list():
 
 
 @test
+def the_puzzles_list_opens_below_the_puzzles_button():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        page.locator('#show-puzzles').click()
+        button = page.locator('#show-puzzles').bounding_box()
+        nav = page.locator('#puzzles').bounding_box()
+    assert button['y'] + button['height'] <= nav['y']
+
+
+@test
 def refreshes_stale_saved_counts_on_load():
     saved = {'words': ['EXACT', 'GONE'], 'found': 2, 'total': 9}
     script = 'localStorage.setItem(%s, %s);' % (

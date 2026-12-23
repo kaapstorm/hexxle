@@ -338,32 +338,94 @@ def a_word_too_wide_for_the_screen_stays_on_its_line():
     assert not scrolls
 
 
+def box(page: Page, selector: str) -> dict:
+    return page.locator(selector).bounding_box()
+
+
+def right(a_box: dict) -> float:
+    return a_box['x'] + a_box['width']
+
+
+def bottom(a_box: dict) -> float:
+    return a_box['y'] + a_box['height']
+
+
 @test
-def share_is_below_puzzles_and_as_wide():
+def the_heading_is_left_of_the_orientation_buttons_on_one_row():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        puzzles = page.locator('#show-puzzles').bounding_box()
-        share_box = page.locator('#share').bounding_box()
-        heading = page.locator('h1').bounding_box()
-        word = page.locator('#word').bounding_box()
-    centre = heading['x'] + heading['width'] / 2
-    assert abs(puzzles['x'] - share_box['x']) < 1
-    assert abs(puzzles['width'] - share_box['width']) < 1
-    assert share_box['x'] + share_box['width'] < centre
-    assert puzzles['y'] + puzzles['height'] <= share_box['y']
-    assert share_box['y'] + share_box['height'] <= word['y']
+        heading, orient = box(page, 'h1'), box(page, '#orient')
+        column = box(page, 'header')
+    assert abs(heading['x'] - column['x']) < 1
+    assert abs(right(orient) - right(column)) < 1
+    assert right(heading) <= orient['x']
+    assert heading['y'] < bottom(orient) and orient['y'] < bottom(heading)
 
 
 @test
-def a_long_date_line_stops_short_of_the_buttons():
+def the_date_line_is_right_of_puzzles_below_the_heading():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        puzzles, title = box(page, '#show-puzzles'), box(page, '#title')
+        heading, orient = box(page, 'h1'), box(page, '#orient')
+    assert abs(puzzles['x'] - heading['x']) < 1
+    assert right(puzzles) <= title['x']
+    assert max(bottom(heading), bottom(orient)) <= puzzles['y']
+    middle = title['y'] + title['height'] / 2
+    assert puzzles['y'] < middle < bottom(puzzles)
+
+
+@test
+def share_and_the_count_are_at_the_left_below_the_board():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        share_box, count = box(page, '#share'), box(page, '#progress')
+        board, heading = box(page, 'svg#board'), box(page, 'h1')
+        found = box(page, '#found')
+    assert abs(share_box['x'] - heading['x']) < 1
+    assert right(share_box) <= count['x']
+    assert bottom(board) <= share_box['y']
+    middle = count['y'] + count['height'] / 2
+    assert share_box['y'] < middle < bottom(share_box)
+    assert bottom(share_box) <= found['y']
+
+
+@test
+def on_a_narrow_screen_every_row_fits_and_the_date_is_one_line():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(f'{base}?p=2026-11-18_express') as page:
             page.set_viewport_size(NARROW)
-            share_box = page.locator('#share').bounding_box()
-            title = page.locator('#title').bounding_box()
-            orient = page.locator('#orient').bounding_box()
+            masthead, chooser, tally = (
+                box(page, selector)
+                for selector in ('#masthead', '#chooser', '#tally'))
+            title, puzzles = box(page, '#title'), box(page, '#show-puzzles')
+            orient, heading = box(page, '#orient'), box(page, 'h1')
+            count = box(page, '#progress')
             lines = page.locator('#title').evaluate(
                 'el => el.getBoundingClientRect().height'
                 ' / parseFloat(getComputedStyle(el).lineHeight)')
-    assert share_box['x'] + share_box['width'] <= title['x']
-    assert title['x'] + title['width'] <= orient['x']
+    assert right(heading) <= orient['x']
+    assert right(orient) <= right(masthead) + 1
+    assert right(puzzles) <= title['x']
+    assert right(title) <= right(chooser) + 1
+    assert right(count) <= right(tally) + 1
+    for row in (masthead, chooser, tally):
+        assert row['x'] >= 0 and right(row) <= NARROW['width']
     assert lines < 1.5
+
+
+@test
+def the_board_is_where_it_will_be_before_the_buttons_are_shown():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        shown_at = board_top(page)
+        page.evaluate(
+            "document.querySelectorAll('#show-puzzles, #orient, #share')"
+            ".forEach((el) => { el.hidden = true; })")
+        hidden_at = board_top(page)
+    assert shown_at == hidden_at
+
+
+@test
+def a_board_as_tall_as_the_screen_allows_does_not_scroll_the_page():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        page.set_viewport_size({'width': 844, 'height': 390})
+        heights = page.evaluate(
+            '[document.documentElement.scrollHeight, window.innerHeight]')
+    assert heights[0] <= heights[1], heights

@@ -209,7 +209,7 @@ def rotate_and_flip_are_square_and_top_right():
     assert labels == ['Rotate clockwise', 'Flip horizontally']
     assert heading['x'] + heading['width'] / 2 < rotate['x']
     assert rotate['x'] + rotate['width'] <= flip['x']
-    assert abs(rotate['y'] - puzzles['y']) < 1
+    assert rotate['y'] + rotate['height'] <= puzzles['y']
     for box in (rotate, flip):
         assert abs(box['width'] - box['height']) < 1
         assert box['height'] > puzzles['height']
