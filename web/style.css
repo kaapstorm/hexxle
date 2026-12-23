@@ -79,8 +79,9 @@ main {
   padding: 0 0.5rem;
 }
 
-/* The heading stays centred; the Puzzles button sits at its left and
-   the Share button at its right, so the board below does not move. */
+/* The heading stays centred; the Puzzles button sits at its left with
+   the Share button below it, laid over the page so the board below
+   does not move. */
 header {
   position: relative;
   width: 100%;
@@ -117,6 +118,16 @@ h1::before {
   color: var(--muted);
   font-size: 0.95rem;
   line-height: 1.25rem;
+}
+
+/* The date line keeps clear of the Share button beside it, and of as
+   much on the right so that it stays centred. One too long for that is
+   cut short. */
+#title {
+  max-width: calc(min(100%, 30rem) - 11rem);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* The word being traced and, beneath it, what became of it. Two lines
@@ -347,18 +358,18 @@ body.complete #message[data-outcome="found"] {
   }
 }
 
-#show-puzzles {
+/* A column, so Share is as wide as Puzzles. */
+#menu {
+  position: absolute;
+  top: 0.6rem;
   left: 0;
-}
-
-#share {
-  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 #show-puzzles,
 #share {
-  position: absolute;
-  top: 0.6rem;
   padding: 0.2rem 0.65rem;
   border: 1.5px solid var(--glaze);
   border-radius: 0.35rem;
