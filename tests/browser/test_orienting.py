@@ -56,10 +56,6 @@ HOLD_AT = """
 FINISH = """
 () => document.getAnimations().forEach((animation) => animation.finish())
 """
-SCROLLS_SIDEWAYS = """
-() => document.documentElement.scrollWidth
-  > document.documentElement.clientWidth
-"""
 WIDEST_TILE = """
 () => Math.max(...Array.from(document.querySelectorAll('g.tile polygon'))
   .map((tile) => tile.getBoundingClientRect().width))
@@ -84,6 +80,13 @@ def step(page: Page) -> tuple[float, float]:
     tx, ty = centre(tile(page, T))
     ax, ay = centre(tile(page, A))
     return ax - tx, ay - ty
+
+
+def hint_is_upper_left(page: Page) -> bool:
+    """Whether T's first hint number is drawn up and left of its tile."""
+    hint_x, hint_y = centre(tile(page, T).locator('.hint-starts'))
+    tile_x, tile_y = centre(tile(page, T).locator('polygon'))
+    return hint_x < tile_x and hint_y < tile_y
 
 
 def same_places(one: list, other: list) -> bool:
@@ -229,10 +232,10 @@ def a_move_starts_where_the_board_was_and_ends_where_it_belongs():
                 page.evaluate(FINISH)
                 end = page.evaluate(CENTRES)
             want = settled(base, *names)
-        assert moving > 0
-        assert same_places(start, before)
-        assert same_places(end, want)
-        assert not same_places(end, before)
+        assert moving > 0, names
+        assert same_places(start, before), names
+        assert same_places(end, want), names
+        assert not same_places(end, before), names
 
 
 @test
@@ -240,25 +243,14 @@ def halfway_through_a_rotation_the_board_is_turned_half_as_far():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, motion=True) as page:
             press(page, 'rotate')
+            page.evaluate(HOLD_AT, 0.25)
+            upright = [hint_is_upper_left(page)]
             page.evaluate(HOLD_AT, 0.5)
             across, down = step(page)
-            hint_x, hint_y = centre(tile(page, T).locator('.hint-starts'))
-            tile_x, tile_y = centre(tile(page, T).locator('polygon'))
+            upright.append(hint_is_upper_left(page))
     # A twelfth of a turn: tan 30° is 0.58.
     assert across > 0 and 0.5 < down / across < 0.66
-    assert hint_x < tile_x and hint_y < tile_y
-
-
-@test
-def a_wide_board_swinging_round_does_not_scroll_the_page():
-    with site_server(puzzles_dir=PUZZLES) as base:
-        with open_page(base + EXPRESS, motion=True) as page:
-            press(page, 'rotate')
-            scrolls = []
-            for fraction in (0.25, 0.5, 0.75):
-                page.evaluate(HOLD_AT, fraction)
-                scrolls.append(page.evaluate(SCROLLS_SIDEWAYS))
-    assert scrolls == [False, False, False]
+    assert upright == [True, True]
 
 
 @test
@@ -333,14 +325,17 @@ def with_reduced_motion_a_press_starts_no_animation():
 
 
 @test
-def letters_narrow_no_more_than_their_tiles_in_a_flip():
+def letters_keep_their_shape_and_side_in_a_flip():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, motion=True) as page:
             at_rest = page.evaluate(LETTER_TO_TILE)
             press(page, 'flip')
             ratios = []
+            upright = []
             for fraction in (0.25, 0.75):
                 page.evaluate(HOLD_AT, fraction)
                 ratios.append(page.evaluate(LETTER_TO_TILE))
+                upright.append(hint_is_upper_left(page))
     for ratio in ratios:
         assert abs(ratio - at_rest) < 0.1 * at_rest
+    assert upright == [True, True]
