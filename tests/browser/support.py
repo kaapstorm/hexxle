@@ -67,12 +67,16 @@ def open_page(
     allow_missing: bool = False,
     prepare: Callable[[Page], None] | None = None,
     allow_errors: tuple[str, ...] = (),
+    motion: bool = False,
 ) -> Iterator[Page]:
     """Open ``url`` in Chromium as a phone and wait for the page to render.
 
     ``init_script``, if given, is JavaScript run in the page before any
     of the page's own scripts, on every load. ``prepare``, if given, is
     called with the page before it is loaded, for example to add routes.
+
+    The browser asks for reduced motion unless ``motion``, so the page
+    animates nothing and a test can look at it at once.
 
     Fails if the page logs any console error or raises an uncaught
     exception, whether before or after it becomes ready. Console errors
@@ -95,7 +99,11 @@ def open_page(
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            context = browser.new_context(viewport=VIEWPORT, has_touch=True)
+            context = browser.new_context(
+                viewport=VIEWPORT,
+                has_touch=True,
+                reduced_motion='no-preference' if motion else 'reduce',
+            )
             page = context.new_page()
             page.on('console', on_console)
             page.on('pageerror', on_page_error)

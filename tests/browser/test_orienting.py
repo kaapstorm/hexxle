@@ -39,6 +39,40 @@ MARK_TILES = """
 })
 """
 
+EXPRESS = '?p=2026-11-18_express'
+# How many animations the board is running.
+MOVING = """
+() => document.querySelector('svg#board')
+  .getAnimations({subtree: true}).length
+"""
+# Hold every animation at a fraction of its way through.
+HOLD_AT = """
+(fraction) => document.getAnimations().forEach((animation) => {
+  animation.pause();
+  animation.currentTime =
+    fraction * animation.effect.getComputedTiming().duration;
+})
+"""
+FINISH = """
+() => document.getAnimations().forEach((animation) => animation.finish())
+"""
+SCROLLS_SIDEWAYS = """
+() => document.documentElement.scrollWidth
+  > document.documentElement.clientWidth
+"""
+WIDEST_TILE = """
+() => Math.max(...Array.from(document.querySelectorAll('g.tile polygon'))
+  .map((tile) => tile.getBoundingClientRect().width))
+"""
+# How wide the first tile's letter is drawn, against its tile.
+LETTER_TO_TILE = """
+() => {
+  const tile = document.querySelector('g.tile');
+  return tile.querySelector('.letter').getBoundingClientRect().width
+    / tile.querySelector('polygon').getBoundingClientRect().width;
+}
+"""
+
 
 def press(page: Page, *names: str) -> None:
     for name in names:
@@ -50,6 +84,21 @@ def step(page: Page) -> tuple[float, float]:
     tx, ty = centre(tile(page, T))
     ax, ay = centre(tile(page, A))
     return ax - tx, ay - ty
+
+
+def same_places(one: list, other: list) -> bool:
+    """Whether two CENTRES results agree to within a pixel."""
+    return len(one) == len(other) and all(
+        a[0] == b[0] and abs(a[1] - b[1]) <= 1 and abs(a[2] - b[2]) <= 1
+        for a, b in zip(one, other)
+    )
+
+
+def settled(base: str, *names: str) -> list:
+    """Where the tiles are after pressing ``names`` with no motion."""
+    with open_page(base) as page:
+        press(page, *names)
+        return page.evaluate(CENTRES)
 
 
 @test
@@ -162,3 +211,136 @@ def rotate_and_flip_are_square_and_top_right():
         assert abs(box['width'] - box['height']) < 1
         assert box['height'] > puzzles['height']
         assert box['y'] + box['height'] < board['y']
+
+
+@test
+def a_move_starts_where_the_board_was_and_ends_where_it_belongs():
+    for names in (('rotate',), ('flip',), ('flip', 'rotate')):
+        with site_server(puzzles_dir=PUZZLES) as base:
+            base += EXPRESS
+            with open_page(base, motion=True) as page:
+                press(page, *names[:-1])
+                page.evaluate(FINISH)
+                before = page.evaluate(CENTRES)
+                press(page, names[-1])
+                moving = page.evaluate(MOVING)
+                page.evaluate(HOLD_AT, 0)
+                start = page.evaluate(CENTRES)
+                page.evaluate(FINISH)
+                end = page.evaluate(CENTRES)
+            want = settled(base, *names)
+        assert moving > 0
+        assert same_places(start, before)
+        assert same_places(end, want)
+        assert not same_places(end, before)
+
+
+@test
+def halfway_through_a_rotation_the_board_is_turned_half_as_far():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base, motion=True) as page:
+            press(page, 'rotate')
+            page.evaluate(HOLD_AT, 0.5)
+            across, down = step(page)
+            hint_x, hint_y = centre(tile(page, T).locator('.hint-starts'))
+            tile_x, tile_y = centre(tile(page, T).locator('polygon'))
+    # A twelfth of a turn: tan 30° is 0.58.
+    assert across > 0 and 0.5 < down / across < 0.66
+    assert hint_x < tile_x and hint_y < tile_y
+
+
+@test
+def a_wide_board_swinging_round_does_not_scroll_the_page():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base + EXPRESS, motion=True) as page:
+            press(page, 'rotate')
+            scrolls = []
+            for fraction in (0.25, 0.5, 0.75):
+                page.evaluate(HOLD_AT, fraction)
+                scrolls.append(page.evaluate(SCROLLS_SIDEWAYS))
+    assert scrolls == [False, False, False]
+
+
+@test
+def halfway_through_a_flip_the_board_is_edge_on():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base, motion=True) as page:
+            press(page, 'flip')
+            page.evaluate(HOLD_AT, 0.5)
+            widest = page.evaluate(WIDEST_TILE)
+    assert widest < 2
+
+
+@test
+def a_second_press_mid_move_ends_where_two_presses_end():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base, motion=True) as page:
+            press(page, 'rotate')
+            page.evaluate(HOLD_AT, 0.5)
+            press(page, 'rotate')
+            moving = page.evaluate(MOVING)
+            page.evaluate(FINISH)
+            end = page.evaluate(CENTRES)
+        want = settled(base, 'rotate', 'rotate')
+    assert moving > 0
+    assert same_places(end, want)
+
+
+@test
+def a_press_on_a_moving_board_starts_no_trace():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base, motion=True) as page:
+            untouched = shown(page)
+            press(page, 'rotate')
+            page.evaluate(HOLD_AT, 0.5)
+            trace(page, EXACT, release=False)
+            marked = page.locator('g.tile.in-path').count()
+            page.mouse.up()
+            mid_move = shown(page)
+            page.evaluate(FINISH)
+            trace(page, EXACT)
+            after = shown(page)
+    assert marked == 0
+    assert mid_move == untouched
+    assert after == ('found', 'EXACT', 'found!')
+
+
+@test
+def a_puzzle_switched_to_mid_move_is_shown_at_rest():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base, motion=True) as page:
+            choose_puzzle(page, 1)
+            second = page.evaluate(CENTRES)
+            choose_puzzle(page, 0)
+            press(page, 'rotate')
+            page.evaluate(HOLD_AT, 0.5)
+            choose_puzzle(page, 1)
+            moving = page.evaluate(MOVING)
+            second_again = page.evaluate(CENTRES)
+    assert moving == 0
+    assert second_again == second
+
+
+@test
+def with_reduced_motion_a_press_starts_no_animation():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        press(page, 'flip', 'rotate')
+        moving = page.evaluate(MOVING)
+        trace(page, EXACT)
+        outcome = shown(page)
+    assert moving == 0
+    assert outcome == ('found', 'EXACT', 'found!')
+
+
+@test
+def letters_narrow_no_more_than_their_tiles_in_a_flip():
+    with site_server(puzzles_dir=PUZZLES) as base:
+        with open_page(base, motion=True) as page:
+            at_rest = page.evaluate(LETTER_TO_TILE)
+            press(page, 'flip')
+            ratios = []
+            for fraction in (0.25, 0.75):
+                page.evaluate(HOLD_AT, fraction)
+                ratios.append(page.evaluate(LETTER_TO_TILE))
+    for ratio in ratios:
+        assert abs(ratio - at_rest) < 0.1 * at_rest
