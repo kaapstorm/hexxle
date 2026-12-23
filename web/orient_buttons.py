@@ -1,7 +1,7 @@
 """The Rotate and Flip buttons, which turn and mirror the board.
 
-``div#orient`` holds ``button#rotate`` and ``button#flip``. It is
-hidden until there is a board to turn.
+``div#orient`` holds ``button#rotate-left``, ``button#flip`` and
+``button#rotate-right``. It is hidden until there is a board to turn.
 """
 
 from pyscript import document
@@ -9,24 +9,20 @@ from pyscript.ffi import create_proxy
 
 
 class OrientButtons:
-    def __init__(self, on_rotate, on_flip):
-        """``on_rotate()`` and ``on_flip()`` are called on a press."""
-        self._on_rotate = on_rotate
-        self._on_flip = on_flip
+    def __init__(self, on_rotate_left, on_flip, on_rotate_right):
+        """Each is called with nothing on a press of its button."""
         self._group = document.querySelector('#orient')
-        self._rotate_proxy = create_proxy(self._rotate)
-        self._flip_proxy = create_proxy(self._flip)
-        document.querySelector('#rotate').addEventListener(
-            'click', self._rotate_proxy)
-        document.querySelector('#flip').addEventListener(
-            'click', self._flip_proxy)
+        # Kept, so that the proxies are not collected.
+        self._proxies = []
+        for selector, on_press in (
+            ('#rotate-left', on_rotate_left),
+            ('#flip', on_flip),
+            ('#rotate-right', on_rotate_right),
+        ):
+            proxy = create_proxy(lambda event, on_press=on_press: on_press())
+            self._proxies.append(proxy)
+            document.querySelector(selector).addEventListener('click', proxy)
 
     def show(self):
         """Show the buttons: there is a board now."""
         self._group.hidden = False
-
-    def _rotate(self, event):
-        self._on_rotate()
-
-    def _flip(self, event):
-        self._on_flip()

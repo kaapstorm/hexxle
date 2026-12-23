@@ -188,7 +188,9 @@ def show_puzzle(ident, puzzle, loaded):
         board_view = BoardView(on_submit, readout)
         game_view = GameView(readout)
         share_button = ShareButton(readout.show_message)
-        orient_buttons = OrientButtons(board_view.rotate, board_view.flip)
+        orient_buttons = OrientButtons(
+            board_view.rotate_left, board_view.flip,
+            board_view.rotate_right)
     current = ident
     game = loaded
     board_view.show(puzzle.board)

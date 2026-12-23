@@ -4,11 +4,13 @@ from hexxle.core.board import Board
 
 HIT_RATIO = 0.8
 
-# Where a point of the board as now shown was before a turn, and before
-# a mirroring. Each is ``(a, b, c, d)``, taking ``(x, y)`` to
+# Where a point of the board as now shown was before a clockwise turn,
+# before a counter-clockwise one, and before a mirroring. Each is
+# ``(a, b, c, d)``, taking ``(x, y)`` to
 # ``(a * x + b * y, c * x + d * y)``; points are in drawing units
-# measured from the board's first tile, which neither moves.
+# measured from the board's first tile, which none of them moves.
 TURNED_BACK = (0.5, math.sqrt(3) / 2, -math.sqrt(3) / 2, 0.5)
+TURNED_FORWARD = (0.5, -math.sqrt(3) / 2, math.sqrt(3) / 2, 0.5)
 MIRRORED = (-1, 0, 0, 1)
 
 
