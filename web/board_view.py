@@ -46,10 +46,11 @@ HINT_OFFSET_Y = 0.45
 TRACE_WIDTH_RATIO = 0.3
 # Room around the board so tile edges are not clipped.
 MARGIN = 3
-# For a turn and for a mirroring: the CSS transform that draws the board
-# as it was, the one that keeps a letter upright meanwhile, and the two
-# at rest. Start and rest are the same functions, so the browser eases
-# between them one function at a time.
+# For a turn and for a mirroring, three CSS transforms: the one that
+# draws the board as it was, the one that keeps a letter upright
+# meanwhile, and the one both come to rest at. Start and rest are the
+# same functions, so the browser eases between them one function at a
+# time.
 MOVES = {
     TURNED_BACK: (
         'rotate(-60deg)', 'rotate(60deg)', 'rotate(0deg)'),
@@ -125,7 +126,6 @@ class BoardView:
         self._flipped = False
         self._trace = Trace(board)
         self._draw()
-        self._svg.style.removeProperty('--upright')
         self._group = self._svg.querySelector('#tiles')
         self._line = self._svg.querySelector('#trace-line')
         self._tiles = {}

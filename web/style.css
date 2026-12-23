@@ -79,7 +79,9 @@ main {
   flex-direction: column;
   align-items: center;
   padding: 0 0.5rem;
-  /* A turning board leaves its box; it must not scroll the page. */
+  /* A turning board leaves its box, and must not scroll the page.
+     Chromium does not scroll for it anyway; this is for other browsers,
+     where it has not been tried. */
   overflow-x: clip;
 }
 
@@ -243,7 +245,8 @@ h1::before {
 
   /* A board turning over is edge-on halfway, and that is when its
      letters are turned to face the front: all at once, not eased, or
-     they would be narrowed twice over. */
+     they would be narrowed twice over. Halfway in time is halfway
+     round only because ease-in-out is the same forwards and backwards. */
   #board.flipping text {
     transition-timing-function: steps(2, jump-none);
   }
