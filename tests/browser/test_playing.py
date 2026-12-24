@@ -231,6 +231,23 @@ def shows_hints_and_dims_tiles():
     assert t_after == ('', '1')
 
 
+def edge(page: Page, pos: tuple[int, int]) -> str:
+    """The colour of the border of the tile at ``pos``."""
+    return tile(page, pos).locator('polygon').evaluate(
+        'el => getComputedStyle(el).stroke')
+
+
+@test
+def a_tile_that_starts_a_word_has_a_border_of_its_own():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        t_before, a_before = edge(page, (1, 0)), edge(page, (3, 0))
+        play(page, 'TAXI')
+        t_after, a_after = edge(page, (1, 0)), edge(page, (3, 0))
+    # T starts TAXI and nothing else; A starts nothing.
+    assert t_before != a_before
+    assert t_after == a_after == a_before
+
+
 @test
 def completes_the_puzzle():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:

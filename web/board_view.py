@@ -249,13 +249,15 @@ class BoardView:
         self._svg.style.setProperty('--upright', rest)
 
     def show_hints(self, game):
-        """Show each tile's hint numbers and dim tiles no word needs."""
+        """Show each tile's hint numbers, mark the tiles that start a
+        word and dim those no word needs."""
         for pos, (starts_text, uses_text) in self._hints.items():
             starts, uses = game.hints(pos)
             starts_text.textContent = str(starts) if starts else ''
             uses_text.textContent = str(uses) if uses else ''
-            self._tiles[pos].classList.toggle(
-                'dimmed', game.is_dimmed(pos))
+            classes = self._tiles[pos].classList
+            classes.toggle('starts', starts > 0)
+            classes.toggle('dimmed', game.is_dimmed(pos))
 
     def _on_down(self, event):
         if self._pointer is not None:
