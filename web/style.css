@@ -14,8 +14,9 @@
   --plaster: #e7ebf0;
   --ink: #2f2737;
   --muted: #6b6675;
-  --glaze: #67537f;
-  --glaze-edge: #433554;
+  --glaze: #735e8d;
+  --glaze-edge: #5b4a71;
+  --glaze-edge-starts: #433554;
   --glaze-letter: #f6f2e3;
   --celadon: #6be1bb;
   --celadon-edge: #009775;
@@ -50,6 +51,7 @@
     --muted: #a49faf;
     --glaze: #755f91;
     --glaze-edge: #977eb8;
+    --glaze-edge-starts: #d6c6f0;
     --glaze-letter: #f8f5ea;
     --celadon: #6fe4bf;
     --celadon-edge: #abf7dc;
@@ -300,6 +302,12 @@ h1::before {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   opacity: 0.75;
+}
+
+/* A tile that an unfound word starts at: its edge stands out from the
+   glaze more than the other tiles' edges do. */
+#board .starts polygon {
+  stroke: var(--glaze-edge-starts);
 }
 
 /* A tile no unfound word needs: left unglazed, letter still legible. */
