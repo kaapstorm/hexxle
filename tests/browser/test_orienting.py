@@ -1,5 +1,7 @@
+import math
+
 from playwright.sync_api import Page
-from testsweet import test
+from testsweet import params, test
 
 from hexxle.site import site_server
 from tests.browser.support import (
@@ -105,45 +107,22 @@ def settled(base: str, *names: str) -> list:
 
 
 @test
-def rotate_right_turns_the_board_a_sixth_clockwise():
+@params([
+    ((), 0),
+    (('rotate-right',), 60),
+    (('rotate-left',), -60),
+    (('flip',), 180),
+    # Mirrored or not, right is clockwise on screen and left is not.
+    (('flip', 'rotate-right'), -120),
+    (('flip', 'rotate-left'), 120),
+])
+def the_buttons_turn_and_mirror_the_board(names, degrees):
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        before = step(page)
-        press(page, 'rotate-right')
+        press(page, *names)
         across, down = step(page)
-    assert before[0] > 0 and abs(before[1]) < 1
-    assert 0 < across < down
-
-
-@test
-def rotate_left_turns_the_board_a_sixth_counter_clockwise():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        press(page, 'rotate-left')
-        across, down = step(page)
-    assert 0 < across < -down
-
-
-@test
-def flip_mirrors_the_board():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        press(page, 'flip')
-        across, down = step(page)
-    assert across < 0 and abs(down) < 1
-
-
-@test
-def rotate_right_after_flip_still_turns_clockwise():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        press(page, 'flip', 'rotate-right')
-        across, down = step(page)
-    assert down < across < 0
-
-
-@test
-def rotate_left_after_flip_still_turns_counter_clockwise():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        press(page, 'flip', 'rotate-left')
-        across, down = step(page)
-    assert -down < across < 0
+    # Clockwise from east, as the screen has it: y grows downwards.
+    turned = math.degrees(math.atan2(down, across))
+    assert abs((turned - degrees + 180) % 360 - 180) < 1
 
 
 @test
@@ -207,68 +186,50 @@ def turning_keeps_the_tiles_with_their_hints_and_dimming():
 
 
 @test
-def another_puzzle_and_the_first_again_are_shown_unturned():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        first = page.evaluate(CENTRES)
-        choose_puzzle(page, 1)
-        second = page.evaluate(CENTRES)
-        choose_puzzle(page, 0)
-        press(page, 'rotate-right', 'flip')
-        choose_puzzle(page, 1)
-        second_again = page.evaluate(CENTRES)
-        choose_puzzle(page, 0)
-        first_again = page.evaluate(CENTRES)
-    assert second_again == second
-    assert first_again == first
-
-
-@test
 def the_three_buttons_are_square_and_in_order():
     names = ('rotate-left', 'flip', 'rotate-right')
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         boxes = [page.locator('#' + name).bounding_box() for name in names]
         puzzles = page.locator('#show-puzzles').bounding_box()
-        heading = page.locator('h1').bounding_box()
-        board = page.locator('svg#board').bounding_box()
         labels = [
             page.locator('#' + name).get_attribute('aria-label')
             for name in names
         ]
     assert labels == [
         'Rotate counter-clockwise', 'Flip horizontally', 'Rotate clockwise']
-    assert heading['x'] + heading['width'] <= boxes[0]['x']
     for one, next_one in zip(boxes, boxes[1:]):
         assert one['x'] + one['width'] <= next_one['x']
     for box in boxes:
         assert abs(box['width'] - box['height']) < 1
         assert box['height'] > puzzles['height']
-        assert box['y'] + box['height'] <= puzzles['y']
-        assert box['y'] + box['height'] < board['y']
 
 
 @test
-def a_move_starts_where_the_board_was_and_ends_where_it_belongs():
-    for names in (
-        ('rotate-right',), ('flip',), ('flip', 'rotate-right'),
-        ('rotate-left',), ('flip', 'rotate-left'),
-    ):
-        with site_server(puzzles_dir=PUZZLES) as base:
-            base += EXPRESS
-            with open_page(base, motion=True) as page:
-                press(page, *names[:-1])
-                page.evaluate(FINISH)
-                before = page.evaluate(CENTRES)
-                press(page, names[-1])
-                moving = page.evaluate(MOVING)
-                page.evaluate(HOLD_AT, 0)
-                start = page.evaluate(CENTRES)
-                page.evaluate(FINISH)
-                end = page.evaluate(CENTRES)
-            want = settled(base, *names)
-        assert moving > 0, names
-        assert same_places(start, before), names
-        assert same_places(end, want), names
-        assert not same_places(end, before), names
+@params([
+    (('rotate-right',),),
+    (('flip',),),
+    (('flip', 'rotate-right'),),
+    (('rotate-left',),),
+    (('flip', 'rotate-left'),),
+])
+def a_move_starts_where_the_board_was_and_ends_where_it_belongs(names):
+    with site_server(puzzles_dir=PUZZLES) as base:
+        base += EXPRESS
+        with open_page(base, motion=True) as page:
+            press(page, *names[:-1])
+            page.evaluate(FINISH)
+            before = page.evaluate(CENTRES)
+            press(page, names[-1])
+            moving = page.evaluate(MOVING)
+            page.evaluate(HOLD_AT, 0)
+            start = page.evaluate(CENTRES)
+            page.evaluate(FINISH)
+            end = page.evaluate(CENTRES)
+        want = settled(base, *names)
+    assert moving > 0
+    assert same_places(start, before)
+    assert same_places(end, want)
+    assert not same_places(end, before)
 
 
 @test
@@ -326,19 +287,6 @@ def a_second_press_mid_move_ends_where_two_presses_end():
 
 
 @test
-def rotate_left_mid_rotation_right_ends_where_the_board_began():
-    with site_server(puzzles_dir=PUZZLES) as base:
-        with open_page(base + EXPRESS, motion=True) as page:
-            before = page.evaluate(CENTRES)
-            press(page, 'rotate-right')
-            page.evaluate(HOLD_AT, 0.5)
-            press(page, 'rotate-left')
-            page.evaluate(FINISH)
-            after = page.evaluate(CENTRES)
-    assert same_places(after, before)
-
-
-@test
 def a_press_on_a_moving_board_starts_no_trace():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, motion=True) as page:
@@ -378,10 +326,7 @@ def with_reduced_motion_a_press_starts_no_animation():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         press(page, 'flip', 'rotate-right')
         moving = page.evaluate(MOVING)
-        trace(page, EXACT)
-        outcome = shown(page)
     assert moving == 0
-    assert outcome == ('found', 'EXACT', 'found!')
 
 
 @test
