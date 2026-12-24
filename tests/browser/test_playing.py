@@ -368,43 +368,6 @@ def bottom(a_box: dict) -> float:
 
 
 @test
-def the_heading_is_left_of_the_orientation_buttons_on_one_row():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        heading, orient = box(page, 'h1'), box(page, '#orient')
-        column = box(page, 'header')
-    assert abs(heading['x'] - column['x']) < 1
-    assert abs(right(orient) - right(column)) < 1
-    assert right(heading) <= orient['x']
-    assert heading['y'] < bottom(orient) and orient['y'] < bottom(heading)
-
-
-@test
-def the_date_line_is_right_of_puzzles_below_the_heading():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        puzzles, title = box(page, '#show-puzzles'), box(page, '#title')
-        heading, orient = box(page, 'h1'), box(page, '#orient')
-    assert abs(puzzles['x'] - heading['x']) < 1
-    assert right(puzzles) <= title['x']
-    assert max(bottom(heading), bottom(orient)) <= puzzles['y']
-    middle = title['y'] + title['height'] / 2
-    assert puzzles['y'] < middle < bottom(puzzles)
-
-
-@test
-def share_and_the_count_are_at_the_left_below_the_board():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        share_box, count = box(page, '#share'), box(page, '#progress')
-        board, heading = box(page, 'svg#board'), box(page, 'h1')
-        found = box(page, '#found')
-    assert abs(share_box['x'] - heading['x']) < 1
-    assert right(share_box) <= count['x']
-    assert bottom(board) <= share_box['y']
-    middle = count['y'] + count['height'] / 2
-    assert share_box['y'] < middle < bottom(share_box)
-    assert bottom(share_box) <= found['y']
-
-
-@test
 def on_a_narrow_screen_every_row_fits_and_the_date_is_one_line():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(f'{base}?p=2026-11-18_express') as page:

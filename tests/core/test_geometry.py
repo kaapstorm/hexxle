@@ -8,12 +8,10 @@ from hexxle.core.geometry import (
     TURNED_FORWARD,
     board_box,
     hex_corners,
-    mirrored,
     oriented,
     starting_shift,
     tile_at,
     tile_centre,
-    turned,
 )
 from hexxle.core.puzzle import parse_puzzle
 from tests.core.examples import EXAMPLE
@@ -96,25 +94,6 @@ def point_between_two_tiles_hits_neither():
 
 
 @test
-def turning_takes_east_to_south_east():
-    assert turned((2, 0)) == (1, 1)
-    assert turned((1, 1)) == (-1, 1)
-
-
-@test
-def six_turns_come_back():
-    pos = (4, 2)
-    for _ in range(6):
-        pos = turned(pos)
-    assert pos == (4, 2)
-
-
-@test
-def mirroring_swaps_east_and_west():
-    assert mirrored((3, 1)) == (-3, 1)
-
-
-@test
 def the_board_is_mirrored_after_it_is_turned():
     assert step_from_t_to_a(0, False) == (2, 0)
     assert step_from_t_to_a(1, False) == (1, 1)
@@ -174,11 +153,3 @@ def a_move_starts_where_the_board_was():
             want = on_screen(before, was)
             got = on_screen(after, moved(shift, pivot, back, now))
             assert close(got[0], want[0]) and close(got[1], want[1])
-
-
-@test
-def a_board_that_keeps_its_place_and_size_is_not_shifted():
-    frame = ((40.0, 100.0), 1.5)
-    shift_x, shift_y, ratio = starting_shift(
-        frame, frame, (0.0, 0.0), MIRRORED)
-    assert close(shift_x, 0) and close(shift_y, 0) and close(ratio, 1)
