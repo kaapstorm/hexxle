@@ -7,5 +7,7 @@ FIXTURES = REPO / 'tests' / 'fixtures'
 PUZZLES = FIXTURES / 'puzzles'
 # A directory whose only puzzle does not parse.
 BROKEN_PUZZLES = FIXTURES / 'broken'
+# Puzzles with enough words for every stage of the hints.
+HINT_PUZZLES = FIXTURES / 'hints'
 EXAMPLE_PATH = PUZZLES / '2026-11-20.txt'
 WORDS_PATH = FIXTURES / 'words'
