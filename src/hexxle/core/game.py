@@ -109,10 +109,6 @@ class Game:
     def is_complete(self):
         return self.required <= self.found
 
-    def hints(self, pos):
-        return (self._start_counts.get(pos, 0),
-                self._use_counts.get(pos, 0))
-
     def hint_stage(self):
         """How much the tiles tell, for the required words found."""
         found, total, _ = self.progress()

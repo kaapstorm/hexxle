@@ -3,7 +3,7 @@
 All rules live in ``hexxle.core``; this module only turns pointer events
 into ``Trace`` calls, reflects the trace in the page (the word itself
 through a ``Readout``) and shows the hint
-numbers and dimming a ``Game`` reports for each tile. A pointer move
+number and dimming a ``Game`` reports for each tile. A pointer move
 is the hot path, so it touches the DOM only when the trace changes.
 
 The board can be shown turned and mirrored. Only this module knows:
@@ -31,6 +31,7 @@ from hexxle.core.geometry import (
     tile_at,
     tile_centre,
 )
+from hexxle.core.game import HINTS_NONE
 from hexxle.core.trace import Trace
 
 # SVG units per tile (hexagon circumradius); the viewBox scales them.
@@ -38,12 +39,10 @@ TILE_SIZE = 50
 # The drawn hexagon is a little smaller than its cell, leaving a gap.
 DRAWN_RATIO = 0.93
 LETTER_RATIO = 0.8
-# Hint numbers: small, in the tile's upper-left (unfound required words
-# that can start here, each counted once) and lower-right (unfound
-# required words that can use this tile), clear of the letter.
+# The hint number: small, at the top of the tile, clear of the letter.
+# It is how many unfound required words can start here.
 HINT_RATIO = 0.26
-HINT_OFFSET_X = 0.5
-HINT_OFFSET_Y = 0.45
+HINT_TOP_Y = 0.62
 TRACE_WIDTH_RATIO = 0.3
 # Room around the board so tile edges are not clipped.
 MARGIN = 3
@@ -137,9 +136,7 @@ class BoardView:
             group = self._svg.querySelector(
                 'g.tile[data-pos="%s"]' % _pos_key(pos))
             self._tiles[pos] = group
-            self._hints[pos] = (
-                group.querySelector('text.hint-starts'),
-                group.querySelector('text.hint-uses'))
+            self._hints[pos] = group.querySelector('text.hint-top')
         self._shown = []
         self._place()
 
@@ -171,23 +168,18 @@ class BoardView:
         corners = ' '.join(
             _point(x, y)
             for x, y in hex_corners(0, 0, TILE_SIZE * DRAWN_RATIO))
-        hint_x = TILE_SIZE * HINT_OFFSET_X
-        hint_y = TILE_SIZE * HINT_OFFSET_Y
         for pos in self._board.positions():
             parts.append(
                 '<g class="tile" data-pos="%s">'
                 '<polygon points="%s"></polygon>'
                 '<text class="letter" x="0" y="0" font-size="%.1f">'
                 '%s</text>'
-                '<text class="hint-starts" x="%.1f" y="%.1f" '
-                'font-size="%.1f"></text>'
-                '<text class="hint-uses" x="%.1f" y="%.1f" '
+                '<text class="hint-top" x="0" y="%.1f" '
                 'font-size="%.1f"></text>'
                 '</g>' % (
                     _pos_key(pos), corners,
                     TILE_SIZE * LETTER_RATIO, self._board.letter(pos),
-                    -hint_x, -hint_y, TILE_SIZE * HINT_RATIO,
-                    hint_x, hint_y, TILE_SIZE * HINT_RATIO))
+                    -TILE_SIZE * HINT_TOP_Y, TILE_SIZE * HINT_RATIO))
         parts.append(
             '<polyline id="trace-line" points="" stroke-width="%.1f">'
             '</polyline></g>' % (TILE_SIZE * TRACE_WIDTH_RATIO))
@@ -249,12 +241,13 @@ class BoardView:
         self._svg.style.setProperty('--upright', rest)
 
     def show_hints(self, game):
-        """Show each tile's hint numbers, mark the tiles that start a
-        word and dim those no word needs."""
-        for pos, (starts_text, uses_text) in self._hints.items():
-            starts, uses = game.hints(pos)
-            starts_text.textContent = str(starts) if starts else ''
-            uses_text.textContent = str(uses) if uses else ''
+        """Show the hints the game has earned, mark the tiles that start
+        a word and dim those no word needs."""
+        stage = game.hint_stage()
+        for pos, top in self._hints.items():
+            starts = game.starts(pos)
+            shown = starts and stage != HINTS_NONE
+            top.textContent = str(starts) if shown else ''
             classes = self._tiles[pos].classList
             classes.toggle('starts', starts > 0)
             classes.toggle('dimmed', game.is_dimmed(pos))

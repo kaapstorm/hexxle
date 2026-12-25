@@ -26,13 +26,12 @@ CENTRES = """
           Math.round(box.y + box.height / 2)];
 })
 """
-# Each tile's dimming and hint numbers, and whether it is still the
+# Each tile's dimming and hint number, and whether it is still the
 # element that MARK_TILES marked.
 TILE_STATE = """
 () => Array.from(document.querySelectorAll('g.tile')).map((tile) => [
   tile.dataset.pos, tile.classList.contains('dimmed'),
-  tile.querySelector('.hint-starts').textContent,
-  tile.querySelector('.hint-uses').textContent, tile.kept === true,
+  tile.querySelector('.hint-top').textContent, tile.kept === true,
 ])
 """
 MARK_TILES = """
@@ -84,11 +83,11 @@ def step(page: Page) -> tuple[float, float]:
     return ax - tx, ay - ty
 
 
-def hint_is_upper_left(page: Page) -> bool:
-    """Whether T's first hint number is drawn up and left of its tile."""
-    hint_x, hint_y = centre(tile(page, T).locator('.hint-starts'))
+def hint_is_at_the_top(page: Page) -> bool:
+    """Whether T's hint number is drawn above the middle of its tile."""
+    hint_x, hint_y = centre(tile(page, T).locator('.hint-top'))
     tile_x, tile_y = centre(tile(page, T).locator('polygon'))
-    return hint_x < tile_x and hint_y < tile_y
+    return abs(hint_x - tile_x) < 2 and hint_y < tile_y
 
 
 def same_places(one: list, other: list) -> bool:
@@ -236,12 +235,14 @@ def a_move_starts_where_the_board_was_and_ends_where_it_belongs(names):
 def halfway_through_a_rotation_right_the_board_is_turned_half_as_far():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, motion=True) as page:
+            # With EXACT found, T shows how many words start on it.
+            trace(page, EXACT)
             press(page, 'rotate-right')
             page.evaluate(HOLD_AT, 0.25)
-            upright = [hint_is_upper_left(page)]
+            upright = [hint_is_at_the_top(page)]
             page.evaluate(HOLD_AT, 0.5)
             across, down = step(page)
-            upright.append(hint_is_upper_left(page))
+            upright.append(hint_is_at_the_top(page))
     # A twelfth of a turn: tan 30° is 0.58.
     assert across > 0 and 0.5 < down / across < 0.66
     assert upright == [True, True]
@@ -251,12 +252,14 @@ def halfway_through_a_rotation_right_the_board_is_turned_half_as_far():
 def halfway_through_a_rotation_left_the_board_is_turned_half_as_far():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, motion=True) as page:
+            # With EXACT found, T shows how many words start on it.
+            trace(page, EXACT)
             press(page, 'rotate-left')
             page.evaluate(HOLD_AT, 0.25)
-            upright = [hint_is_upper_left(page)]
+            upright = [hint_is_at_the_top(page)]
             page.evaluate(HOLD_AT, 0.5)
             across, down = step(page)
-            upright.append(hint_is_upper_left(page))
+            upright.append(hint_is_at_the_top(page))
     assert across > 0 and 0.5 < -down / across < 0.66
     assert upright == [True, True]
 
@@ -333,6 +336,7 @@ def with_reduced_motion_a_press_starts_no_animation():
 def letters_keep_their_shape_and_side_in_a_flip():
     with site_server(puzzles_dir=PUZZLES) as base:
         with open_page(base, motion=True) as page:
+            trace(page, EXACT)
             at_rest = page.evaluate(LETTER_TO_TILE)
             press(page, 'flip')
             ratios = []
@@ -340,7 +344,7 @@ def letters_keep_their_shape_and_side_in_a_flip():
             for fraction in (0.25, 0.75):
                 page.evaluate(HOLD_AT, fraction)
                 ratios.append(page.evaluate(LETTER_TO_TILE))
-                upright.append(hint_is_upper_left(page))
+                upright.append(hint_is_at_the_top(page))
     for ratio in ratios:
         assert abs(ratio - at_rest) < 0.1 * at_rest
     assert upright == [True, True]

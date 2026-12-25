@@ -69,14 +69,6 @@ def board_top(page: Page) -> float:
     return page.locator('svg#board').bounding_box()['y']
 
 
-def hints(page: Page, pos: tuple[int, int]) -> tuple[str, str]:
-    group = tile(page, pos)
-    return (
-        group.locator('text.hint-starts').text_content(),
-        group.locator('text.hint-uses').text_content(),
-    )
-
-
 def is_dimmed(page: Page, pos: tuple[int, int]) -> bool:
     classes = tile(page, pos).get_attribute('class') or ''
     return 'dimmed' in classes.split()
@@ -214,21 +206,16 @@ def shows_progress_and_found_words():
 
 
 @test
-def shows_hints_and_dims_tiles():
+def dims_the_tiles_no_unfound_word_needs():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        t_before = hints(page, (1, 0))
-        l_hints = hints(page, (6, 1))
         l_dimmed = is_dimmed(page, (6, 1))
         i_dimmed_before = is_dimmed(page, (5, 2))
         play(page, 'TAXI')
         i_dimmed_after = is_dimmed(page, (5, 2))
-        t_after = hints(page, (1, 0))
-    assert t_before == ('1', '2')
-    assert l_hints == ('', '')
+    # L is only in the bonus word; I is only in TAXI.
     assert l_dimmed
     assert not i_dimmed_before
     assert i_dimmed_after
-    assert t_after == ('', '1')
 
 
 def edge(page: Page, pos: tuple[int, int]) -> str:

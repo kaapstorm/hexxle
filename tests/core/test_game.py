@@ -63,34 +63,36 @@ def drops_saved_words_that_left_the_puzzle():
 
 @test
 @params([
-    ((1, 0), (1, 2)),   # T: TAXI starts; TAXI and EXACT use it
-    ((3, 2), (1, 1)),   # E: EXACT starts and uses it
-    ((5, 2), (0, 1)),   # I: TAXI uses it
-    ((6, 1), (0, 0)),   # L: only the bonus word LUXE
+    ((1, 0), 1, False),   # T: TAXI starts; TAXI and EXACT use it
+    ((3, 2), 1, False),   # E: EXACT starts and uses it
+    ((5, 2), 0, False),   # I: TAXI uses it
+    ((6, 1), 0, True),    # L: only the bonus word LUXE
 ])
-def counts_hints(pos, expected):
-    hints = game().hints(pos)
-    assert hints == expected
-
-
-@test
-def bonus_only_tiles_start_dimmed_and_found_words_dim_tiles():
+def counts_starts_and_dims_tiles_no_word_needs(pos, starts, dimmed):
     g = game()
-    before = (g.is_dimmed((6, 1)), g.is_dimmed((5, 2)))
-    g.submit('TAXI')
-    after = (g.hints((5, 2)), g.is_dimmed((5, 2)), g.hints((1, 0)))
-    assert before == (True, False)
-    assert after == ((0, 0), True, (0, 1))
+    assert g.starts(pos) == starts
+    assert g.is_dimmed(pos) == dimmed
 
 
 @test
-def a_word_with_two_paths_counts_on_every_tile_it_could_use():
+def found_words_dim_tiles_and_stop_counting():
+    g = game()
+    g.submit('TAXI')
+    after = (g.is_dimmed((5, 2)), g.starts((1, 0)), g.is_dimmed((1, 0)))
+    assert after == (True, 0, False)
+
+
+@test
+def a_word_with_two_paths_counts_on_every_tile_it_could_start_on():
     g = two_s(['STOP', 'POTS'])
-    before = [g.hints(p) for p in [(0, 0), (1, 1), (2, 0), (6, 0)]]
+    tiles = [(0, 0), (1, 1), (2, 0), (6, 0)]
+    before = [g.starts(p) for p in tiles]
+    # The second S is only on STOP's other path, and is still needed.
+    assert not g.is_dimmed((1, 1))
     g.submit('STOP')
-    after = [g.hints(p) for p in [(0, 0), (1, 1), (2, 0), (6, 0)]]
-    assert before == [(1, 2), (1, 2), (0, 2), (1, 2)]
-    assert after == [(0, 1), (0, 1), (0, 1), (1, 1)]
+    after = [g.starts(p) for p in tiles]
+    assert before == [1, 1, 0, 1]
+    assert after == [0, 0, 0, 1]
 
 
 @test

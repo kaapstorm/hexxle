@@ -296,8 +296,7 @@ h1::before {
 
 /* Hint numbers: small and a little faded, so they read when looked for
    and stay out of the way otherwise. */
-#board .hint-starts,
-#board .hint-uses {
+#board .hint-top {
   font-family: var(--sans);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
