@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <style>
-    .tile { fill: #735e8d; stroke: #433554; }
+    .tile { fill: #836f9c; stroke: #3d2f4e; }
     @media (prefers-color-scheme: dark) {
       .tile { fill: #755f91; stroke: #977eb8; }
     }
