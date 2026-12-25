@@ -19,7 +19,7 @@ from tests.fixture_paths import PUZZLES
 
 STORAGE_KEY = 'hexxle:2026-11-20'
 # How long a message shows before it fades: MESSAGE_MS in readout.py.
-MESSAGE_MS = 2800
+MESSAGE_MS = 5600
 # A small phone.
 NARROW = {'width': 320, 'height': 640}
 

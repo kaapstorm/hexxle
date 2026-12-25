@@ -11,7 +11,7 @@ from pyscript.ffi import create_proxy
 
 # A message shows for MESSAGE_MS, then fades for FADE_MS, which matches
 # the transition on ``#readout.fading`` in style.css.
-MESSAGE_MS = 2800
+MESSAGE_MS = 5600
 FADE_MS = 400
 FADING = 'fading'
 CANCELLING = 'cancelling'
