@@ -3,13 +3,16 @@
 All rules live in ``hexxle.core``; this module only turns pointer events
 into ``Trace`` calls, reflects the trace in the page (the word itself
 through a ``Readout``) and shows the hint
-number and dimming a ``Game`` reports for each tile. A pointer move
+numbers and dimming a ``Game`` reports for each tile. A pointer move
 is the hot path, so it touches the DOM only when the trace changes.
 
 The board can be shown turned and mirrored. Only this module knows:
 the tiles are drawn once, each about its own centre, and turning or
 mirroring moves them to where ``oriented`` says they are shown. The
-trace, the hints and ``data-pos`` keep the puzzle's own positions.
+trace, the hints and ``data-pos`` keep the puzzle's own positions. A
+hint number at a tile's edge is the exception: it belongs to the
+neighbour beyond that edge, so it is moved to the edge that neighbour
+is now shown at.
 
 A turn or a mirroring is seen as a move. The tiles are placed at once;
 the group that holds them is then drawn where the board was a moment
@@ -31,7 +34,8 @@ from hexxle.core.geometry import (
     tile_at,
     tile_centre,
 )
-from hexxle.core.game import HINTS_NONE
+from hexxle.core.board import NEIGHBOUR_OFFSETS
+from hexxle.core.game import HINTS_EDGES, HINTS_STARTS
 from hexxle.core.trace import Trace
 
 # SVG units per tile (hexagon circumradius); the viewBox scales them.
@@ -39,10 +43,15 @@ TILE_SIZE = 50
 # The drawn hexagon is a little smaller than its cell, leaving a gap.
 DRAWN_RATIO = 0.93
 LETTER_RATIO = 0.8
-# The hint number: small, at the top of the tile, clear of the letter.
-# It is how many unfound required words can start here.
+# Hint numbers: small, clear of the letter. The one at the top of the
+# tile is how many unfound required words can start here. Later, one at
+# each edge takes its place: how many of them go on to the neighbour
+# beyond that edge.
 HINT_RATIO = 0.26
 HINT_TOP_Y = 0.62
+# How far an edge's number is from the tile's centre, as a share of the
+# way to the neighbour's centre.
+HINT_EDGE_REACH = 0.39
 TRACE_WIDTH_RATIO = 0.3
 # Room around the board so tile edges are not clipped.
 MARGIN = 3
@@ -78,9 +87,11 @@ class BoardView:
         # Sixths of a turn clockwise, and whether then mirrored.
         self._turns = 0
         self._flipped = False
-        # The board as shown, and each of its positions' own position.
+        # The board as shown, each of its positions' own position, and
+        # where each of the board's own positions is shown.
         self._layout = None
         self._origin = {}
+        self._shown_at = {}
         # The viewBox: ``(min_x, min_y, width, height)``.
         self._box = None
         # Holds the tiles and the trace line; moved as one piece.
@@ -90,6 +101,9 @@ class BoardView:
         self._tiles = {}
         self._points = {}
         self._hints = {}
+        # Each tile's edge texts by step, and its counts by neighbour.
+        self._edges = {}
+        self._exits = {}
         self._shown = []
         self._pointer = None
         self._to_svg = None
@@ -132,11 +146,17 @@ class BoardView:
         self._line = self._svg.querySelector('#trace-line')
         self._tiles = {}
         self._hints = {}
+        self._edges = {}
+        self._exits = {}
         for pos in board.positions():
             group = self._svg.querySelector(
                 'g.tile[data-pos="%s"]' % _pos_key(pos))
             self._tiles[pos] = group
             self._hints[pos] = group.querySelector('text.hint-top')
+            self._edges[pos] = {
+                step: group.querySelector(
+                    'text.hint-edge[data-edge="%d,%d"]' % step)
+                for step in NEIGHBOUR_OFFSETS}
         self._shown = []
         self._place()
 
@@ -168,6 +188,12 @@ class BoardView:
         corners = ' '.join(
             _point(x, y)
             for x, y in hex_corners(0, 0, TILE_SIZE * DRAWN_RATIO))
+        edges = ''.join(
+            '<text class="hint-edge" data-edge="%d,%d" x="%.1f" y="%.1f" '
+            'font-size="%.1f"></text>' % (
+                step + tile_centre(step, TILE_SIZE * HINT_EDGE_REACH)
+                + (TILE_SIZE * HINT_RATIO,))
+            for step in NEIGHBOUR_OFFSETS)
         for pos in self._board.positions():
             parts.append(
                 '<g class="tile" data-pos="%s">'
@@ -176,10 +202,11 @@ class BoardView:
                 '%s</text>'
                 '<text class="hint-top" x="0" y="%.1f" '
                 'font-size="%.1f"></text>'
-                '</g>' % (
+                '%s</g>' % (
                     _pos_key(pos), corners,
                     TILE_SIZE * LETTER_RATIO, self._board.letter(pos),
-                    -TILE_SIZE * HINT_TOP_Y, TILE_SIZE * HINT_RATIO))
+                    -TILE_SIZE * HINT_TOP_Y, TILE_SIZE * HINT_RATIO,
+                    edges))
         parts.append(
             '<polyline id="trace-line" points="" stroke-width="%.1f">'
             '</polyline></g>' % (TILE_SIZE * TRACE_WIDTH_RATIO))
@@ -205,11 +232,14 @@ class BoardView:
             'viewBox', '%.1f %.1f %.1f %.1f' % self._box)
         self._svg.style.setProperty('--aspect', '%.4f' % (width / height))
         self._points = {}
+        self._shown_at = {}
         for shown, pos in self._origin.items():
             point = _point(*tile_centre(shown, TILE_SIZE))
             self._points[pos] = point
+            self._shown_at[pos] = shown
             self._tiles[pos].setAttribute(
                 'transform', 'translate(%s)' % point)
+        self._lay_edges()
         if back:
             self._move(before, self._frame(), back)
 
@@ -244,13 +274,29 @@ class BoardView:
         """Show the hints the game has earned, mark the tiles that start
         a word and dim those no word needs."""
         stage = game.hint_stage()
+        self._exits = {}
         for pos, top in self._hints.items():
             starts = game.starts(pos)
-            shown = starts and stage != HINTS_NONE
+            shown = starts and stage == HINTS_STARTS
             top.textContent = str(starts) if shown else ''
+            if stage == HINTS_EDGES:
+                self._exits[pos] = game.exits(pos)
             classes = self._tiles[pos].classList
             classes.toggle('starts', starts > 0)
             classes.toggle('dimmed', game.is_dimmed(pos))
+        self._lay_edges()
+
+    def _lay_edges(self):
+        """Put each count for a neighbour at the edge it is shown at."""
+        for pos, edges in self._edges.items():
+            column, row = self._shown_at[pos]
+            counts = {}
+            for neighbour, count in self._exits.get(pos, {}).items():
+                beside_column, beside_row = self._shown_at[neighbour]
+                counts[(beside_column - column, beside_row - row)] = count
+            for step, text in edges.items():
+                count = counts.get(step)
+                text.textContent = str(count) if count else ''
 
     def _on_down(self, event):
         if self._pointer is not None:

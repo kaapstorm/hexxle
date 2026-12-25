@@ -5,6 +5,8 @@ from testsweet import params, test
 
 from hexxle.site import site_server
 from tests.browser.support import (
+    FINISH,
+    HOLD_AT,
     centre,
     choose_puzzle,
     open_page,
@@ -45,17 +47,6 @@ EXPRESS = '?p=2026-11-18_express'
 MOVING = """
 () => document.querySelector('svg#board')
   .getAnimations({subtree: true}).length
-"""
-# Hold every animation at a fraction of its way through.
-HOLD_AT = """
-(fraction) => document.getAnimations().forEach((animation) => {
-  animation.pause();
-  animation.currentTime =
-    fraction * animation.effect.getComputedTiming().duration;
-})
-"""
-FINISH = """
-() => document.getAnimations().forEach((animation) => animation.finish())
 """
 WIDEST_TILE = """
 () => Math.max(...Array.from(document.querySelectorAll('g.tile polygon'))

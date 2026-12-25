@@ -23,6 +23,18 @@ FAILED_RESOURCE = 'Failed to load resource: net::ERR_FAILED'
 SERVER_ERROR = (
     'Failed to load resource: the server responded with a status of 500')
 
+# Hold every animation at a fraction of its way through.
+HOLD_AT = """
+(fraction) => document.getAnimations().forEach((animation) => {
+  animation.pause();
+  animation.currentTime =
+    fraction * animation.effect.getComputedTiming().duration;
+})
+"""
+FINISH = """
+() => document.getAnimations().forEach((animation) => animation.finish())
+"""
+
 
 def tile(page: Page, pos: tuple[int, int]) -> Locator:
     """The ``g.tile`` element at board position ``pos``."""
