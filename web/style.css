@@ -262,9 +262,10 @@ h1::before {
 /* Turning and turning over. The tiles are placed where they now belong
    at once; the group that holds them is given a transform that draws
    the board where it was, and is then let go. --upright undoes that
-   transform for each letter and number about its own tile's centre, so
-   they stay upright and are never mirrored. .placing is on the board
-   while the starting transform is set, so that it is not eased into. */
+   transform for each letter and number, so they stay upright and are
+   never mirrored. It turns each about its tile's centre, except a
+   number at an edge (see .hint-edge). .placing is on the board while
+   the starting transform is set, so that it is not eased into. */
 #board text {
   transform: var(--upright, none);
 }
@@ -296,12 +297,19 @@ h1::before {
 
 /* Hint numbers: small and a little faded, so they read when looked for
    and stay out of the way otherwise. */
-#board .hint-starts,
-#board .hint-uses {
+#board .hint-top,
+#board .hint-edge {
   font-family: var(--sans);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   opacity: 0.75;
+}
+
+/* A number at an edge is kept upright about its own middle, not its
+   tile's, so that it rides round with its edge while the board moves. */
+#board .hint-edge {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 /* A tile that an unfound word starts at: its edge stands out from the

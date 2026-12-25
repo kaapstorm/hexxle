@@ -77,7 +77,7 @@ def a_puzzle_switched_to_plays_like_one_opened():
         trace(page, PATHS['EXACT'])
         message = page.locator('#message').text_content()
         progress = page.locator('#progress').text_content()
-        hint = tile(page, (1, 0)).locator('text.hint-starts').text_content()
+        hint = tile(page, (1, 0)).locator('text.hint-top').text_content()
     assert message == 'found!'
     assert progress == '1 of 2 words'
     assert hint == '1'

@@ -18,6 +18,58 @@ TAXI
 LUXE
 """
 
+# Puzzles of four, five and eight words, for the hints that come by
+# stages. ``tests/fixtures/hints/`` holds the first two as files.
+FOUR_WORDS = """\
+ E A
+N G M
+ T A
+
+---
+GENT
+MAGE
+
+AGENT
+
+MAGENTA \U0001f7e3
+"""
+FIVE_WORDS = """\
+ E C
+E N A
+ F I
+
+---
+ACNE
+CANE
+FINE
+
+FENCE
+
+FIANCEE \U0001f495
+"""
+EIGHT_WORDS = """\
+ T E
+I N R
+ W Y
+
+---
+RENT
+TINE
+TINY
+WINE
+
+INTER
+
+WINERY
+WINTER \u2744\ufe0f
+
+WINTERY \u2744\ufe0f
+
+--- bonus
+NITE
+TERN
+NITER
+"""
 TILE_COUNT = 14
 
 # One path through the example board for each word, as tile positions.
