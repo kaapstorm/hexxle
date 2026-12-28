@@ -457,10 +457,6 @@ body.complete #message[data-outcome="found"] {
   stroke-linejoin: round;
 }
 
-#orient .solid {
-  fill: currentColor;
-}
-
 #show-puzzles,
 #share,
 #orient button {
