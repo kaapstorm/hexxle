@@ -83,7 +83,7 @@ def the_date_line_is_below_the_board_and_above_the_count():
 
 
 @test
-def the_menu_opens_just_below_the_title_row_and_is_as_wide():
+def the_menu_opens_below_the_title_row_as_wide_and_next_in_line():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         page.locator('#show-puzzles').click()
         menu, row = box(page, '#puzzles'), box(page, 'header')
@@ -150,7 +150,8 @@ def in_an_upright_window_the_list_scrolls_and_the_board_stays(size):
 
 @test
 def in_a_short_upright_window_the_page_scrolls_as_before():
-    with long_list({'width': 390, 'height': 600}) as page:
+    # Wide enough for the board to be limited by the window's height.
+    with long_list({'width': 600, 'height': 600}) as page:
         page_height, window_height = heights(page)
         overflow = page.locator('#found').evaluate(
             'el => getComputedStyle(el).overflowY')
@@ -177,7 +178,7 @@ def in_a_wide_window_the_words_are_beside_the_board(size):
     # The date line is level with the title's row.
     assert abs(middle(title) - middle(header)) < 2
     assert bottom(title) <= tally['y'] and bottom(tally) <= found['y']
-    assert 14 * 16 <= found['width'] <= 22 * 16
+    assert found['width'] <= 22 * 16
     assert page_height <= window_height
     assert page_width <= size['width']
     assert scrolled == 80
@@ -221,3 +222,13 @@ def a_wide_window_of_any_size_gives_the_board_room(size, least):
         board, found = box(page, '#board'), box(page, '#found')
     assert board['width'] >= least
     assert found['x'] >= right(board)
+
+
+@test
+def with_large_text_on_a_narrow_screen_the_turn_buttons_stay_on_the_row():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        page.set_viewport_size(NARROW)
+        page.add_style_tag(content='html { font-size: 150%; }')
+        menu, last = box(page, '#show-puzzles'), box(page, '#rotate-right')
+    assert menu['x'] >= 0
+    assert right(last) <= NARROW['width']

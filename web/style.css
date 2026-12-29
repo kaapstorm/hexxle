@@ -434,7 +434,8 @@ h1::before {
 
 /* Tall enough: the found words are below the board, which leaves them
    at least 9rem. In a window any shorter, that 9rem would cost the
-   board a good part of its size, and the page scrolls. */
+   board a good part of its size, and the page scrolls. (A tall window
+   that is also wide takes the next block's value, which comes later.) */
 @media (min-height: 40rem) {
   :root {
     --chrome-height: 21.5rem;
@@ -464,9 +465,9 @@ h1::before {
     flex: 0 1 max(30rem, (100vh - var(--chrome-height)) * 1.15);
   }
 
-  /* A share of the window's width, within limits. */
+  /* A share of the window's width, up to what its words need. */
   #record {
-    flex: 0 0 clamp(14rem, 36vw, 22rem);
+    flex: 0 0 min(36vw, 22rem);
   }
 
   #title {
