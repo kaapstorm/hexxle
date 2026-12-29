@@ -100,11 +100,11 @@ main {
   width: 100%;
 }
 
-/* Three rows share one column, each starting at its left edge: the
-   menu button and the heading, with the Rotate and Flip buttons at the
-   right; and, below the board, the date line, and the Share button
-   with the word count. Each row's height is fixed, so the board does
-   not move when a button appears or a text changes. */
+/* Three rows, each starting at its block's left edge: the menu button
+   and the heading, with the Rotate and Flip buttons at the right; and,
+   in the record, the date line, and the Share button with the word
+   count. Each row's height is fixed, so the board does not move when a
+   button appears or a text changes. */
 header,
 #title,
 #tally {
@@ -126,8 +126,11 @@ header {
   margin-top: 0.6rem;
 }
 
+/* When the text is large and the screen narrow, it is the heading
+   that is cut short, not the buttons that are pushed off the row. */
 #lead {
   gap: 0.55rem;
+  min-width: 0;
 }
 
 #tally {
@@ -146,11 +149,14 @@ h1 {
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1.6875rem;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* A single glazed tile as the mark. */
 h1::before {
   content: '';
+  flex: none;
   width: 0.8em;
   height: 0.92em;
   background: var(--glaze);
@@ -599,14 +605,16 @@ body.complete #message[data-outcome="found"] {
 }
 
 /* Laid over the board rather than pushing it down; it opens just below
-   the menu button's row. */
+   the menu button's row, and is as wide. It follows the menu button in
+   the page, so that the puzzles come next after it. */
 #puzzles {
   position: absolute;
   top: 3.1rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1;
-  width: min(100% - 1rem, 30rem);
+  box-sizing: border-box;
+  width: min(100%, 30rem);
   max-height: 70vh;
   overflow-y: auto;
   border: 1px solid var(--biscuit-edge);

@@ -79,11 +79,17 @@ def the_date_line_is_below_the_board_and_above_the_count():
 
 
 @test
-def the_menu_opens_just_below_the_title_row():
+def the_menu_opens_just_below_the_title_row_and_is_as_wide():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         page.locator('#show-puzzles').click()
         menu, row = box(page, '#puzzles'), box(page, 'header')
+        page.locator('#show-puzzles').focus()
+        page.keyboard.press('Tab')
+        next_stop = page.evaluate('document.activeElement.closest("nav").id')
     assert 0 <= menu['y'] - bottom(row) < 12
+    assert abs(menu['x'] - row['x']) < 1 and abs(right(menu) - right(row)) < 1
+    # The puzzles come straight after the button that lists them.
+    assert next_stop == 'puzzles'
 
 
 @test
