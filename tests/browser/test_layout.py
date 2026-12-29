@@ -56,6 +56,10 @@ def bottom(a_box: dict) -> float:
     return a_box['y'] + a_box['height']
 
 
+def middle(a_box: dict) -> float:
+    return a_box['y'] + a_box['height'] / 2
+
+
 @test
 def the_menu_button_is_left_of_the_title_and_matches_the_others():
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
@@ -126,29 +130,35 @@ def the_board_is_where_it_will_be_before_the_buttons_are_shown():
 
 
 @test
-@params([({'width': 390, 'height': 844},), (NARROW,)])
+# The second is short enough for the board to be limited by height.
+@params([({'width': 390, 'height': 844},), ({'width': 390, 'height': 640},)])
 def in_an_upright_window_the_list_scrolls_and_the_board_stays(size):
     with long_list(size) as page:
         before = box(page, '#board')
         scrolled = scroll_list(page)
         after, room = box(page, '#board'), box(page, '#found')
+        count = box(page, '#tally')
         page_height, window_height = heights(page)
     assert page_height <= window_height
     assert scrolled == 80
     assert after == before
-    # At least 9rem for the list.
+    # At least 9rem for the list, which starts close under the count.
     assert room['height'] >= 9 * 16 - 1
+    assert room['y'] - bottom(count) < 8
     assert bottom(room) <= window_height
 
 
 @test
 def in_a_short_upright_window_the_page_scrolls_as_before():
-    with long_list({'width': 320, 'height': 500}) as page:
+    with long_list({'width': 390, 'height': 600}) as page:
         page_height, window_height = heights(page)
         overflow = page.locator('#found').evaluate(
             'el => getComputedStyle(el).overflowY')
+        count = box(page, '#tally')
     assert page_height > window_height
     assert overflow == 'visible'
+    # The board and the rows around it are all on the first screen.
+    assert bottom(count) <= window_height
 
 
 @test
@@ -165,7 +175,7 @@ def in_a_wide_window_the_words_are_beside_the_board(size):
     for part in (title, tally, found):
         assert part['x'] >= right(board)
     # The date line is level with the title's row.
-    assert header['y'] <= title['y'] and bottom(title) <= bottom(header)
+    assert abs(middle(title) - middle(header)) < 2
     assert bottom(title) <= tally['y'] and bottom(tally) <= found['y']
     assert 14 * 16 <= found['width'] <= 22 * 16
     assert page_height <= window_height
@@ -198,3 +208,16 @@ def the_menu_stays_in_the_board_s_column_in_a_wide_window():
         menu, column = box(page, '#puzzles'), box(page, '#play')
     assert column['x'] <= menu['x'] and right(menu) <= right(column) + 1
 
+
+@test
+@params([
+    ({'width': 704, 'height': 704}, 380),
+    ({'width': 2560, 'height': 1440}, 1000),
+])
+def a_wide_window_of_any_size_gives_the_board_room(size, least):
+    # A window only just wide enough for two columns, and a very large
+    # one: neither column squeezes the board.
+    with long_list(size) as page:
+        board, found = box(page, '#board'), box(page, '#found')
+    assert board['width'] >= least
+    assert found['x'] >= right(board)
