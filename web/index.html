@@ -13,9 +13,19 @@
 </head>
 <body>
   <main>
-    <header>
-      <div id="masthead">
-        <h1>Hexxle</h1>
+    <div id="play">
+      <header>
+        <div id="lead">
+          <button id="show-puzzles" type="button" aria-label="Puzzles"
+                  aria-expanded="false" aria-controls="puzzles" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16"></path>
+              <path d="M4 12h16"></path>
+              <path d="M4 18h16"></path>
+            </svg>
+          </button>
+          <h1>Hexxle</h1>
+        </div>
         <div id="orient" hidden>
           <button id="rotate-left" type="button"
                   aria-label="Rotate counter-clockwise">
@@ -40,26 +50,24 @@
             </svg>
           </button>
         </div>
+      </header>
+      <nav id="puzzles" aria-label="Puzzles" hidden></nav>
+      <p id="notice" role="status"></p>
+      <div id="readout">
+        <p id="word" aria-live="polite"></p>
+        <p id="message" aria-live="polite"></p>
       </div>
-      <div id="chooser">
-        <button id="show-puzzles" type="button" aria-expanded="false"
-                aria-controls="puzzles" hidden>Puzzles</button>
-        <p id="title"></p>
+      <svg id="board" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Letter board"></svg>
+    </div>
+    <div id="record">
+      <p id="title"></p>
+      <div id="tally">
+        <button id="share" type="button" hidden>Share</button>
+        <p id="progress"></p>
       </div>
-    </header>
-    <nav id="puzzles" aria-label="Puzzles" hidden></nav>
-    <p id="notice" role="status"></p>
-    <div id="readout">
-      <p id="word" aria-live="polite"></p>
-      <p id="message" aria-live="polite"></p>
+      <div id="found"></div>
     </div>
-    <svg id="board" xmlns="http://www.w3.org/2000/svg" role="img"
-         aria-label="Letter board"></svg>
-    <div id="tally">
-      <button id="share" type="button" hidden>Share</button>
-      <p id="progress"></p>
-    </div>
-    <div id="found"></div>
   </main>
   <script type="mpy" src="./main.txt" config="./pyscript.json"></script>
 </body>
