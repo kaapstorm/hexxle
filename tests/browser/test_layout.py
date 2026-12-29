@@ -1,14 +1,47 @@
 """Where the pieces of the page are, in windows of different shapes."""
 
-from playwright.sync_api import Page
-from testsweet import test
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 
+from playwright.sync_api import Page
+from testsweet import params, test
+
+from hexxle.core.puzzle import parse_puzzle
 from hexxle.site import site_server
 from tests.browser.support import open_page
-from tests.fixture_paths import PUZZLES
+from tests.fixture_paths import LONG_PUZZLES, PUZZLES
 
 # A small phone.
 NARROW = {'width': 320, 'height': 640}
+LONG = '2026-12-25'
+
+
+@contextmanager
+def long_list(size: dict) -> Iterator[Page]:
+    """A window of ``size`` on a puzzle with half its many words found:
+    a list of found words too long for any screen."""
+    path = LONG_PUZZLES / (LONG + '.txt')
+    puzzle = parse_puzzle(path.read_text(encoding='utf-8'))
+    saved = json.dumps({'words': list(puzzle.required)[::2]})
+    seed = 'localStorage.setItem(%s, %s)' % (
+        json.dumps('hexxle:' + LONG), json.dumps(saved))
+    with site_server(puzzles_dir=LONG_PUZZLES) as base:
+        with open_page(base, init_script=seed) as page:
+            page.set_viewport_size(size)
+            yield page
+
+
+def heights(page: Page) -> list[int]:
+    """How tall the page is, and how tall the window."""
+    return page.evaluate(
+        '[document.documentElement.scrollHeight, window.innerHeight]')
+
+
+def scroll_list(page: Page) -> int:
+    """Scroll the found words down a little; how far they went."""
+    return page.locator('#found').evaluate(
+        'el => { el.scrollTop = 80; return el.scrollTop; }')
 
 
 def box(page: Page, selector: str) -> dict:
@@ -93,3 +126,29 @@ def a_board_as_tall_as_the_screen_allows_does_not_scroll_the_page():
         heights = page.evaluate(
             '[document.documentElement.scrollHeight, window.innerHeight]')
     assert heights[0] <= heights[1], heights
+
+
+@test
+@params([({'width': 390, 'height': 844},), (NARROW,)])
+def in_an_upright_window_the_list_scrolls_and_the_board_stays(size):
+    with long_list(size) as page:
+        before = box(page, '#board')
+        scrolled = scroll_list(page)
+        after, room = box(page, '#board'), box(page, '#found')
+        page_height, window_height = heights(page)
+    assert page_height <= window_height
+    assert scrolled == 80
+    assert after == before
+    # At least 9rem for the list.
+    assert room['height'] >= 9 * 16 - 1
+    assert bottom(room) <= window_height
+
+
+@test
+def in_a_short_upright_window_the_page_scrolls_as_before():
+    with long_list({'width': 320, 'height': 500}) as page:
+        page_height, window_height = heights(page)
+        overflow = page.locator('#found').evaluate(
+            'el => getComputedStyle(el).overflowY')
+    assert page_height > window_height
+    assert overflow == 'visible'

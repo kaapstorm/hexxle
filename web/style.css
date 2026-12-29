@@ -400,6 +400,41 @@ h1::before {
   color: var(--muted);
 }
 
+/* A window tall enough for both: the page is as tall as the window and
+   does not scroll. The board leaves the found words at least 9rem
+   below the rows, and they scroll there, under a rule as far from the
+   count as a group of words is from the rule that ends it. */
+@media (min-height: 34rem) {
+  :root {
+    --chrome-height: 21.5rem;
+  }
+
+  main {
+    box-sizing: border-box;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  #play {
+    flex: none;
+  }
+
+  #record {
+    flex: 1;
+    min-height: 0;
+  }
+
+  #found {
+    flex: 1;
+    min-height: 0;
+    margin: 0.4rem 0 0;
+    padding-bottom: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--biscuit-edge);
+  }
+}
+
 /* Complete: the finished board is rimmed in celadon. */
 body.complete #board .dimmed polygon {
   stroke: var(--celadon);
