@@ -19,11 +19,11 @@ LONG = '2026-12-25'
 
 @contextmanager
 def long_list(size: dict) -> Iterator[Page]:
-    """A window of ``size`` on a puzzle with half its many words found:
-    a list of found words too long for any screen."""
+    """A window of ``size`` on a puzzle with all but one of its many
+    words found: a list of found words too long for any screen."""
     path = LONG_PUZZLES / (LONG + '.txt')
     puzzle = parse_puzzle(path.read_text(encoding='utf-8'))
-    saved = json.dumps({'words': list(puzzle.required)[::2]})
+    saved = json.dumps({'words': list(puzzle.required)[1:]})
     seed = 'localStorage.setItem(%s, %s)' % (
         json.dumps('hexxle:' + LONG), json.dumps(saved))
     with site_server(puzzles_dir=LONG_PUZZLES) as base:
@@ -120,15 +120,6 @@ def the_board_is_where_it_will_be_before_the_buttons_are_shown():
 
 
 @test
-def a_board_as_tall_as_the_screen_allows_does_not_scroll_the_page():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        page.set_viewport_size({'width': 844, 'height': 390})
-        heights = page.evaluate(
-            '[document.documentElement.scrollHeight, window.innerHeight]')
-    assert heights[0] <= heights[1], heights
-
-
-@test
 @params([({'width': 390, 'height': 844},), (NARROW,)])
 def in_an_upright_window_the_list_scrolls_and_the_board_stays(size):
     with long_list(size) as page:
@@ -152,3 +143,52 @@ def in_a_short_upright_window_the_page_scrolls_as_before():
             'el => getComputedStyle(el).overflowY')
     assert page_height > window_height
     assert overflow == 'visible'
+
+
+@test
+@params([({'width': 844, 'height': 390},), ({'width': 1280, 'height': 800},)])
+def in_a_wide_window_the_words_are_beside_the_board(size):
+    with long_list(size) as page:
+        board, header = box(page, '#board'), box(page, 'header')
+        title, tally = box(page, '#title'), box(page, '#tally')
+        found = box(page, '#found')
+        scrolled = scroll_list(page)
+        moved = box(page, '#board')
+        page_height, window_height = heights(page)
+        page_width = page.evaluate('document.documentElement.scrollWidth')
+    for part in (title, tally, found):
+        assert part['x'] >= right(board)
+    # The date line is level with the title's row.
+    assert header['y'] <= title['y'] and bottom(title) <= bottom(header)
+    assert bottom(title) <= tally['y'] and bottom(tally) <= found['y']
+    assert 14 * 16 <= found['width'] <= 22 * 16
+    assert page_height <= window_height
+    assert page_width <= size['width']
+    assert scrolled == 80
+    assert moved == board
+    assert bottom(board) <= window_height
+
+
+@test
+def a_sideways_phone_gives_the_board_most_of_its_height():
+    with long_list({'width': 844, 'height': 390}) as page:
+        board = box(page, '#board')
+    # 157px of the 390 before the rows below the board moved aside.
+    assert board['height'] >= 0.6 * 390
+
+
+@test
+def a_window_no_wider_than_tall_keeps_one_column():
+    with long_list({'width': 800, 'height': 900}) as page:
+        board, found = box(page, '#board'), box(page, '#found')
+    assert found['y'] >= bottom(board)
+
+
+@test
+def the_menu_stays_in_the_board_s_column_in_a_wide_window():
+    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
+        page.set_viewport_size({'width': 1280, 'height': 800})
+        page.locator('#show-puzzles').click()
+        menu, column = box(page, '#puzzles'), box(page, '#play')
+    assert column['x'] <= menu['x'] and right(menu) <= right(column) + 1
+
