@@ -33,12 +33,12 @@
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino,
     'URW Palladio L', P052, 'Book Antiqua', Georgia, serif;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Vertical space taken by everything around the board (the two rows
-     above it, word, message, the row below and the margins of the
-     found words), with a little to spare, so that a board as tall as
-     the screen allows does not scroll the page. The found words
+  /* Vertical space taken by everything around the board (the title's
+     row above it, word, message, the two rows below and the margins of
+     the found words), with a little to spare, so that a board as tall
+     as the screen allows does not scroll the page. The found words
      themselves may scroll below. */
-  --chrome-height: 14.5rem;
+  --chrome-height: 14rem;
   /* How long the board takes to turn or to turn over. */
   --turn-time: 0.5s;
   color-scheme: light dark;
@@ -89,44 +89,51 @@ main {
   overflow-x: clip;
 }
 
+/* Two blocks, each a column: the board with what is played on it, and
+   the record of the puzzle and of what has been found in it. */
+#play,
+#record {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 /* Three rows share one column, each starting at its left edge: the
-   heading, with the Rotate and Flip buttons at the right; the Puzzles
-   button and the date line; and, below the board, the Share button and
-   the word count. Each row's height is fixed, so the board does not
-   move when a button appears or a text changes. */
+   menu button and the heading, with the Rotate and Flip buttons at the
+   right; and, below the board, the date line, and the Share button
+   with the word count. Each row's height is fixed, so the board does
+   not move when a button appears or a text changes. */
 header,
+#title,
 #tally {
+  box-sizing: border-box;
   width: 100%;
   max-width: 30rem;
 }
 
-#masthead,
-#chooser,
+header,
+#lead,
 #tally {
   display: flex;
   align-items: center;
 }
 
-#masthead {
+header {
   justify-content: space-between;
   height: 2.25rem;
   margin-top: 0.6rem;
 }
 
-#chooser,
+#lead {
+  gap: 0.55rem;
+}
+
 #tally {
   gap: 0.5rem;
   height: 1.75rem;
-}
-
-#chooser {
   margin-top: 0.35rem;
-}
-
-/* A little further from the board than the rows above it are from
-   each other, to balance them. */
-#tally {
-  margin-top: 0.75rem;
 }
 
 h1 {
@@ -158,11 +165,13 @@ h1::before {
   line-height: 1.25rem;
 }
 
-/* The date line has the rest of its row. One too long for that is cut
-   short. */
+/* The date line: a little further from the board than the rows below
+   it are from each other, and set in as far as the found words are.
+   One too long for its row is cut short. */
 #title {
-  flex: 1;
-  min-width: 0;
+  flex: none;
+  margin-top: 0.75rem;
+  padding: 0 0.75rem;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -447,6 +456,7 @@ body.complete #message[data-outcome="found"] {
   gap: 0.35rem;
 }
 
+#show-puzzles svg,
 #orient svg {
   width: 1.4rem;
   height: 1.4rem;
@@ -469,14 +479,16 @@ body.complete #message[data-outcome="found"] {
   font-size: 0.85rem;
 }
 
-#show-puzzles,
 #share {
   flex: none;
 }
 
-/* Square, and a little taller than Puzzles: the buttons pressed most.
-   Rotate is tapped several times running, which must not zoom the page. */
+/* Square: the menu, which opens the list of puzzles, and the buttons
+   pressed most. Rotate is tapped several times running, which must not
+   zoom the page. */
+#show-puzzles,
 #orient button {
+  flex: none;
   touch-action: manipulation;
   display: flex;
   align-items: center;
@@ -506,10 +518,10 @@ body.complete #message[data-outcome="found"] {
 }
 
 /* Laid over the board rather than pushing it down; it opens just below
-   the Puzzles button's row. */
+   the menu button's row. */
 #puzzles {
   position: absolute;
-  top: 5.2rem;
+  top: 3.1rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1;

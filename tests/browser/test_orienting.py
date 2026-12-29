@@ -180,7 +180,6 @@ def the_three_buttons_are_square_and_in_order():
     names = ('rotate-left', 'flip', 'rotate-right')
     with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
         boxes = [page.locator('#' + name).bounding_box() for name in names]
-        puzzles = page.locator('#show-puzzles').bounding_box()
         labels = [
             page.locator('#' + name).get_attribute('aria-label')
             for name in names
@@ -191,7 +190,6 @@ def the_three_buttons_are_square_and_in_order():
         assert one['x'] + one['width'] <= next_one['x']
     for box in boxes:
         assert abs(box['width'] - box['height']) < 1
-        assert box['height'] > puzzles['height']
 
 
 @test

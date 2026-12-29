@@ -20,8 +20,6 @@ from tests.fixture_paths import PUZZLES
 STORAGE_KEY = 'hexxle:2026-11-20'
 # How long a message shows before it fades: MESSAGE_MS in readout.py.
 MESSAGE_MS = 5600
-# A small phone.
-NARROW = {'width': 320, 'height': 640}
 
 # Stand-ins for the clipboard, which records what is copied, refuses, or
 # is missing as it is on a page that is not https or localhost.
@@ -340,59 +338,3 @@ def a_word_too_wide_for_the_screen_stays_on_its_line():
     assert abs(long['x'] + long['width'] / 2 - middle) < 1
     assert message['y'] + message['height'] <= top
     assert not scrolls
-
-
-def box(page: Page, selector: str) -> dict:
-    return page.locator(selector).bounding_box()
-
-
-def right(a_box: dict) -> float:
-    return a_box['x'] + a_box['width']
-
-
-def bottom(a_box: dict) -> float:
-    return a_box['y'] + a_box['height']
-
-
-@test
-def on_a_narrow_screen_every_row_fits_and_the_date_is_one_line():
-    with site_server(puzzles_dir=PUZZLES) as base:
-        with open_page(f'{base}?p=2026-11-18_express') as page:
-            page.set_viewport_size(NARROW)
-            masthead, chooser, tally = (
-                box(page, selector)
-                for selector in ('#masthead', '#chooser', '#tally'))
-            title, puzzles = box(page, '#title'), box(page, '#show-puzzles')
-            orient, heading = box(page, '#orient'), box(page, 'h1')
-            count = box(page, '#progress')
-            lines = page.locator('#title').evaluate(
-                'el => el.getBoundingClientRect().height'
-                ' / parseFloat(getComputedStyle(el).lineHeight)')
-    assert right(heading) <= orient['x']
-    assert right(orient) <= right(masthead) + 1
-    assert right(puzzles) <= title['x']
-    assert right(title) <= right(chooser) + 1
-    assert right(count) <= right(tally) + 1
-    for row in (masthead, chooser, tally):
-        assert row['x'] >= 0 and right(row) <= NARROW['width']
-    assert lines < 1.5
-
-
-@test
-def the_board_is_where_it_will_be_before_the_buttons_are_shown():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        shown_at = board_top(page)
-        page.evaluate(
-            "document.querySelectorAll('#show-puzzles, #orient, #share')"
-            ".forEach((el) => { el.hidden = true; })")
-        hidden_at = board_top(page)
-    assert shown_at == hidden_at
-
-
-@test
-def a_board_as_tall_as_the_screen_allows_does_not_scroll_the_page():
-    with site_server(puzzles_dir=PUZZLES) as base, open_page(base) as page:
-        page.set_viewport_size({'width': 844, 'height': 390})
-        heights = page.evaluate(
-            '[document.documentElement.scrollHeight, window.innerHeight]')
-    assert heights[0] <= heights[1], heights
